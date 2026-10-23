@@ -29,6 +29,13 @@ menjadi tanggung jawab pemilik atau pengelola aplikasi.
 - `migrations/` berisi perubahan struktur database.
 - `config/database.php` berisi konfigurasi koneksi database lokal.
 
+## Panduan Penggunaan
+
+Panduan langkah demi langkah untuk operator role user tersedia dalam
+[format Markdown](docs/panduan-penggunaan-user.md) dan
+[format Word](docs/panduan-penggunaan-user.docx), termasuk alur membuat
+kegiatan, membagikan QR/tautan, mengelola token peserta, dan mengunduh laporan.
+
 ## Persiapan Lokal
 
 Konfigurasi bawaan tetap kompatibel dengan Laragon (`root` tanpa password dan

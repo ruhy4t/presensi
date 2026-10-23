@@ -1,76 +1,64 @@
 <!DOCTYPE html>
 <html lang="id">
-
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#102341">
     <title>Login - Daftar Hadir</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script src="https://unpkg.com/alpinejs" defer></script>
-    <style>
-        body {
-            background-image: url('https://images.unsplash.com/photo-1557683316-973673baf926?q=80&w=2029&auto=format&fit=crop');
-            background-size: cover;
-            background-position: center;
-        }
-
-        .glass {
-            background: rgba(255, 255, 255, 0.2);
-            backdrop-filter: blur(10px);
-            -webkit-backdrop-filter: blur(10px);
-            border: 1px solid rgba(255, 255, 255, 0.3);
-            box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.37);
-        }
-    </style>
+    <link rel="stylesheet" href="/assets/css/public.css">
 </head>
-
-<body class="h-screen flex items-center justify-center">
-
-    <div class="glass p-8 rounded-2xl w-full max-w-md m-4" x-data="{ loading: false }">
-        <div class="text-center mb-8">
-            <h1 class="text-3xl font-bold text-white mb-2">Selamat Datang</h1>
-            <p class="text-white/80">Silakan login untuk melanjutkan</p>
+<body class="login-page">
+    <main class="login-card">
+        <a class="login-brand" href="/" aria-label="Kembali ke beranda">
+            <span class="brand-mark" aria-hidden="true">
+                <svg viewBox="0 0 24 24" focusable="false"><path d="M7 3v2m10-2v2M4.5 9h15M6 5h12a1.5 1.5 0 0 1 1.5 1.5v12A1.5 1.5 0 0 1 18 20H6a1.5 1.5 0 0 1-1.5-1.5v-12A1.5 1.5 0 0 1 6 5Zm3 8 2 2 4-4"/></svg>
+            </span>
+            <span>E-Presensi</span>
+        </a>
+        <div class="login-heading">
+            <h1>Selamat Datang</h1>
+            <p>Silakan login untuk melanjutkan</p>
         </div>
 
         <?php if (isset($_SESSION['error'])): ?>
-            <div class="bg-red-500/80 text-white p-3 rounded-lg mb-4 text-sm text-center">
+            <div class="login-error" role="alert">
                 <?= htmlspecialchars($_SESSION['error']) ?>
                 <?php unset($_SESSION['error']); ?>
             </div>
         <?php endif; ?>
 
-        <form action="/login" method="POST" @submit="loading = true">
-            <input type="hidden" name="csrf_token" value="<?= $_SESSION['csrf_token'] ?>">
+        <form class="login-form" action="/login" method="POST">
+            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($_SESSION['csrf_token'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
 
-            <div class="mb-4">
-                <label class="block text-white text-sm font-medium mb-2">Username</label>
-                <input type="text" name="username"
-                    class="w-full px-4 py-3 rounded-lg bg-white/50 border border-transparent focus:border-white focus:bg-white focus:ring-0 text-gray-800 placeholder-gray-500 transition-all outline-none"
+            <div class="form-field">
+                <label for="username">Username</label>
+                <input id="username" type="text" name="username" autocomplete="username"
                     placeholder="Masukkan username" required>
             </div>
 
-            <div class="mb-6">
-                <label class="block text-white text-sm font-medium mb-2">Password</label>
-                <input type="password" name="password"
-                    class="w-full px-4 py-3 rounded-lg bg-white/50 border border-transparent focus:border-white focus:bg-white focus:ring-0 text-gray-800 placeholder-gray-500 transition-all outline-none"
+            <div class="form-field">
+                <label for="password">Password</label>
+                <input id="password" type="password" name="password" autocomplete="current-password"
                     placeholder="Masukkan password" required>
             </div>
 
-            <button type="submit"
-                class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-lg transition-all transform hover:scale-[1.02] active:scale-95 disabled:opacity-70 disabled:cursor-not-allowed flex justify-center items-center gap-2"
-                :disabled="loading">
-                <span x-show="!loading">Masuk Aplikasi</span>
-                <span x-show="loading"
-                    class="animate-spin h-5 w-5 border-2 border-white border-t-transparent rounded-full"></span>
+            <button class="login-button" type="submit">
+                <span>Masuk Aplikasi</span>
+                <span class="button-progress" aria-hidden="true"></span>
             </button>
+            <p class="form-status" aria-live="polite"></p>
         </form>
 
-        <div class="mt-8 text-center text-xs text-white/50">
-            &copy;
-            <?= date('Y') ?> Sistem Daftar Hadir Aman
-        </div>
-    </div>
-
+        <footer class="login-footer">&copy; <?= date('Y') ?> Sistem Daftar Hadir</footer>
+    </main>
+    <script>
+        document.querySelector('.login-form').addEventListener('submit', function () {
+            const button = this.querySelector('.login-button');
+            button.disabled = true;
+            button.classList.add('is-loading');
+            button.querySelector('span').textContent = 'Memproses...';
+            this.querySelector('.form-status').textContent = 'Sedang memeriksa akun Anda.';
+        });
+    </script>
 </body>
-
 </html>

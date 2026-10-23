@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="920" viewBox="0 0 1200 920" role="img" aria-labelledby="title desc">
+  <title id="title">Ilustrasi formulir tambah kegiatan</title>
+  <desc id="desc">Pengelompokan isian kegiatan, tanggal dan tempat, radius lokasi, gelombang, dan tombol simpan.</desc>
+  <defs><filter id="shadow" x="-10%" y="-10%" width="120%" height="130%"><feDropShadow dx="0" dy="7" stdDeviation="12" flood-color="#1e3a5f" flood-opacity=".11"/></filter></defs>
+  <rect width="1200" height="920" rx="24" fill="#f1f5fb"/>
+  <rect x="54" y="38" width="1092" height="840" rx="20" fill="#fff" filter="url(#shadow)"/>
+  <text x="92" y="88" fill="#17243a" font-family="Arial,sans-serif" font-size="24" font-weight="700">Tambah Kegiatan Baru</text>
+  <rect x="1030" y="56" width="82" height="25" rx="12" fill="#fff2cc"/><text x="1047" y="73" fill="#8b5c00" font-family="Arial,sans-serif" font-size="10" font-weight="700">ILUSTRASI</text>
+  <path d="M54 108h1092" stroke="#e5eaf2"/>
+  <g font-family="Arial,sans-serif" font-size="13" font-weight="700" fill="#334155">
+    <text x="92" y="158">Nama Kegiatan *</text><text x="92" y="251">Jenis Kegiatan *</text><text x="612" y="251">Perlu Biodata *</text>
+    <text x="92" y="343">Nomor Surat Undangan (wajib jika biodata: Ya)</text>
+    <text x="92" y="443">Tanggal Mulai</text><text x="442" y="443">Tanggal Selesai (opsional)</text><text x="792" y="443">Jam Pelaksanaan</text>
+    <text x="92" y="535">Tempat Pelaksanaan</text>
+  </g>
+  <g fill="#fff" stroke="#cbd5e1">
+    <rect x="92" y="170" width="1020" height="45" rx="8"/><rect x="92" y="263" width="490" height="45" rx="8"/><rect x="612" y="263" width="500" height="45" rx="8"/>
+    <rect x="92" y="355" width="1020" height="45" rx="8"/><rect x="92" y="455" width="320" height="45" rx="8"/><rect x="442" y="455" width="320" height="45" rx="8"/><rect x="792" y="455" width="320" height="45" rx="8"/>
+    <rect x="92" y="547" width="1020" height="45" rx="8"/>
+  </g>
+  <g font-family="Arial,sans-serif" font-size="14" fill="#94a3b8">
+    <text x="109" y="199">Contoh: Rapat Koordinasi</text><text x="109" y="292" fill="#26364d">Luring  ▾</text><text x="630" y="292" fill="#26364d">Ya  ▾</text>
+    <text x="109" y="384">Contoh: 400.3/123/2026</text><text x="109" y="484" fill="#64748b">dd/mm/yyyy</text><text x="459" y="484" fill="#64748b">dd/mm/yyyy</text><text x="809" y="484">08:00–12:00 WIB</text>
+    <text x="109" y="576">Lokasi atau keterangan pertemuan daring</text>
+  </g>
+  <rect x="92" y="620" width="1020" height="70" rx="12" fill="#ecfdf5" stroke="#a7f3d0"/>
+  <circle cx="119" cy="654" r="10" fill="#fff" stroke="#64748b" stroke-width="2"/>
+  <text x="142" y="650" fill="#14532d" font-family="Arial,sans-serif" font-size="14" font-weight="700">Batasi presensi berdasarkan radius lokasi (opsional)</text>
+  <text x="142" y="673" fill="#3f7259" font-family="Arial,sans-serif" font-size="12">Aktifkan untuk mengisi koordinat dan radius; lokasi browser membutuhkan HTTPS dan izin perangkat.</text>
+  <rect x="92" y="707" width="1020" height="70" rx="12" fill="#eef2ff" stroke="#c7d2fe"/>
+  <circle cx="119" cy="741" r="10" fill="#fff" stroke="#64748b" stroke-width="2"/>
+  <text x="142" y="737" fill="#3730a3" font-family="Arial,sans-serif" font-size="14" font-weight="700">Kegiatan dibagi menjadi beberapa gelombang (opsional)</text>
+  <text x="142" y="760" fill="#555c91" font-family="Arial,sans-serif" font-size="12">Tersedia untuk kegiatan dengan biodata. Atur tanggal, jam kegiatan, waktu presensi, dan kuota.</text>
+  <path d="M92 805h1020" stroke="#e5eaf2"/>
+  <text x="92" y="842" fill="#64748b" font-family="Arial,sans-serif" font-size="12">Periksa nomor undangan, jadwal, lokasi, dan gelombang sebelum menyimpan.</text>
+  <rect x="942" y="819" width="170" height="44" rx="9" fill="#2563eb"/><text x="985" y="847" fill="#fff" font-family="Arial,sans-serif" font-size="14" font-weight="700">Simpan</text>
+</svg>

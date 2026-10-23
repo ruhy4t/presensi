@@ -12,7 +12,12 @@ class PublicController
             KegiatanStatusService::autoActivateToday($pdo);
 
             // Hanya ambil kegiatan yang AKTIF
-            $stmt = $pdo->prepare("SELECT * FROM kegiatan WHERE status = 'Aktif' ORDER BY created_at DESC");
+            $stmt = $pdo->prepare("
+                SELECT id, attendance_token, nama_kegiatan, tanggal_pelaksanaan, tanggal_selesai
+                FROM kegiatan
+                WHERE status = 'Aktif'
+                ORDER BY created_at DESC
+            ");
             $stmt->execute();
             $kegiatanList = $stmt->fetchAll();
 

@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1360" height="800" viewBox="0 0 1360 800" role="img" aria-labelledby="title desc">
+  <title id="title">Ilustrasi dashboard role user</title>
+  <desc id="desc">Dashboard contoh dengan navigasi, ringkasan status, pencarian, tombol tambah, dan menu tindakan kegiatan.</desc>
+  <defs>
+    <linearGradient id="bg" x2="0" y2="1"><stop stop-color="#f8fafc"/><stop offset="1" stop-color="#eef3fb"/></linearGradient>
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="130%"><feDropShadow dx="0" dy="5" stdDeviation="9" flood-color="#162f52" flood-opacity=".09"/></filter>
+  </defs>
+  <rect width="1360" height="800" fill="url(#bg)"/>
+  <rect width="255" height="800" fill="#111b2d"/>
+  <rect y="0" width="255" height="100" fill="#17243a"/>
+  <rect x="31" y="27" width="42" height="42" rx="12" fill="#2563eb"/>
+  <path d="M44 36v5m16-5v5m-19 7h25M44 41h17a3 3 0 0 1 3 3v17H41V44a3 3 0 0 1 3-3Zm2 13 3 3 7-7" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="86" y="52" fill="#fff" font-family="Arial,sans-serif" font-size="19" font-weight="700">E-PRESENSI</text>
+  <text x="86" y="72" fill="#9aabc4" font-family="Arial,sans-serif" font-size="11" letter-spacing="2">ROLE USER</text>
+  <rect x="16" y="126" width="223" height="48" rx="10" fill="#2563eb"/>
+  <text x="51" y="156" fill="#fff" font-family="Arial,sans-serif" font-size="16" font-weight="700">Dashboard</text>
+  <text x="51" y="220" fill="#c2ccdc" font-family="Arial,sans-serif" font-size="15">Laporan</text>
+  <text x="51" y="270" fill="#c2ccdc" font-family="Arial,sans-serif" font-size="15">Riwayat Peserta</text>
+  <circle cx="46" cy="730" r="20" fill="#3276df"/><text x="40" y="736" fill="#fff" font-family="Arial,sans-serif" font-size="16" font-weight="700">U</text>
+  <text x="77" y="728" fill="#fff" font-family="Arial,sans-serif" font-size="13" font-weight="700">Operator User</text>
+  <text x="77" y="747" fill="#aebbd0" font-family="Arial,sans-serif" font-size="12">User</text>
+  <text x="298" y="68" fill="#14233b" font-family="Arial,sans-serif" font-size="30" font-weight="700">Dashboard</text>
+  <text x="298" y="98" fill="#6b7890" font-family="Arial,sans-serif" font-size="15">Kelola kegiatan yang dibuat oleh akun Anda</text>
+  <rect x="1112" y="42" width="205" height="48" rx="11" fill="#2563eb"/>
+  <text x="1140" y="72" fill="#fff" font-family="Arial,sans-serif" font-size="15" font-weight="700">+ Tambah Kegiatan</text>
+  <rect x="1268" y="14" width="78" height="24" rx="12" fill="#fff2cc"/>
+  <text x="1281" y="31" fill="#8b5c00" font-family="Arial,sans-serif" font-size="10" font-weight="700">ILUSTRASI</text>
+  <g filter="url(#shadow)">
+    <rect x="298" y="132" width="243" height="112" rx="14" fill="#fff"/>
+    <rect x="557" y="132" width="243" height="112" rx="14" fill="#fff"/>
+    <rect x="816" y="132" width="243" height="112" rx="14" fill="#fff"/>
+    <rect x="1075" y="132" width="243" height="112" rx="14" fill="#fff"/>
+  </g>
+  <text x="320" y="168" fill="#6b7890" font-family="Arial,sans-serif" font-size="14">Total Kegiatan</text><text x="320" y="214" fill="#14233b" font-family="Arial,sans-serif" font-size="31" font-weight="700">3</text>
+  <text x="579" y="168" fill="#16814a" font-family="Arial,sans-serif" font-size="14">Aktif</text><text x="579" y="214" fill="#14233b" font-family="Arial,sans-serif" font-size="31" font-weight="700">1</text>
+  <text x="838" y="168" fill="#64748b" font-family="Arial,sans-serif" font-size="14">Non-Aktif</text><text x="838" y="214" fill="#14233b" font-family="Arial,sans-serif" font-size="31" font-weight="700">1</text>
+  <text x="1097" y="168" fill="#a06a12" font-family="Arial,sans-serif" font-size="14">Diarsipkan</text><text x="1097" y="214" fill="#14233b" font-family="Arial,sans-serif" font-size="31" font-weight="700">1</text>
+  <text x="298" y="300" fill="#14233b" font-family="Arial,sans-serif" font-size="22" font-weight="700">Daftar Kegiatan</text>
+  <rect x="835" y="266" width="300" height="46" rx="10" fill="#fff" stroke="#dce4ef"/><text x="858" y="295" fill="#97a3b5" font-family="Arial,sans-serif" font-size="14">Cari kegiatan...</text>
+  <rect x="1150" y="266" width="168" height="46" rx="10" fill="#2563eb"/><text x="1175" y="295" fill="#fff" font-family="Arial,sans-serif" font-size="14" font-weight="700">+ Tambah</text>
+  <g filter="url(#shadow)"><rect x="298" y="337" width="496" height="286" rx="16" fill="#fff"/><rect x="812" y="337" width="506" height="286" rx="16" fill="#fff"/></g>
+  <rect x="319" y="357" width="75" height="25" rx="12" fill="#dcfce7"/><text x="337" y="374" fill="#147442" font-family="Arial,sans-serif" font-size="11" font-weight="700">AKTIF</text>
+  <rect x="401" y="357" width="76" height="25" rx="12" fill="#dbeafe"/><text x="418" y="374" fill="#1d4ed8" font-family="Arial,sans-serif" font-size="11" font-weight="700">LURING</text>
+  <text x="319" y="420" fill="#17243a" font-family="Arial,sans-serif" font-size="19" font-weight="700">Rapat Koordinasi (contoh)</text>
+  <text x="319" y="451" fill="#66748b" font-family="Arial,sans-serif" font-size="14">15 Juni 2026</text><text x="319" y="478" fill="#66748b" font-family="Arial,sans-serif" font-size="14">08:00–12:00 WIB</text><text x="319" y="505" fill="#66748b" font-family="Arial,sans-serif" font-size="14">24 peserta</text>
+  <line x1="319" y1="529" x2="772" y2="529" stroke="#e7edf5"/>
+  <rect x="319" y="548" width="137" height="56" rx="9" fill="#eff6ff"/><rect x="466" y="548" width="137" height="56" rx="9" fill="#f0fdf4"/><rect x="613" y="548" width="159" height="56" rx="9" fill="#fffbeb"/>
+  <text x="332" y="571" fill="#2760ae" font-family="Arial,sans-serif" font-size="11" font-weight="700">REGISTRASI</text><text x="332" y="592" fill="#17243a" font-family="Arial,sans-serif" font-size="16" font-weight="700">28</text>
+  <text x="479" y="571" fill="#20814c" font-family="Arial,sans-serif" font-size="11" font-weight="700">HADIR</text><text x="479" y="592" fill="#17243a" font-family="Arial,sans-serif" font-size="16" font-weight="700">24</text>
+  <text x="626" y="571" fill="#9b6b11" font-family="Arial,sans-serif" font-size="11" font-weight="700">BELUM KONFIRMASI</text><text x="626" y="592" fill="#17243a" font-family="Arial,sans-serif" font-size="16" font-weight="700">4</text>
+  <circle cx="758" cy="370" r="17" fill="#f1f5f9"/><text x="752" y="376" fill="#475569" font-family="Arial,sans-serif" font-size="19" font-weight="700">⋮</text>
+  <text x="834" y="379" fill="#17243a" font-family="Arial,sans-serif" font-size="17" font-weight="700">Menu tindakan kegiatan</text>
+  <rect x="834" y="397" width="458" height="43" rx="8" fill="#f8fafc"/><text x="854" y="424" fill="#475569" font-family="Arial,sans-serif" font-size="14">Edit Kegiatan</text>
+  <rect x="834" y="447" width="458" height="43" rx="8" fill="#f8fafc"/><text x="854" y="474" fill="#475569" font-family="Arial,sans-serif" font-size="14">Tampilkan QR Code</text>
+  <rect x="834" y="497" width="458" height="43" rx="8" fill="#eff6ff"/><text x="854" y="524" fill="#1d4ed8" font-family="Arial,sans-serif" font-size="14" font-weight="700">Peserta &amp; Token</text>
+  <rect x="834" y="547" width="458" height="43" rx="8" fill="#f8fafc"/><text x="854" y="574" fill="#475569" font-family="Arial,sans-serif" font-size="14">Cetak laporan / ekspor data</text>
+  <text x="298" y="680" fill="#64748b" font-family="Arial,sans-serif" font-size="13">Tampilan dan angka pada gambar ini hanya contoh. Menu tindakan dapat berbeda sesuai status kegiatan.</text>
+  <text x="298" y="710" fill="#2563eb" font-family="Arial,sans-serif" font-size="13" font-weight="700">Gunakan pencarian dan filter status untuk menemukan kegiatan Anda.</text>
+</svg>
