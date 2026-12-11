@@ -26,7 +26,7 @@ function registrationPageUrl($page, $kegiatanId, array $filters = []) {
 </head>
 
 <body class="bg-gray-50 p-6 md:p-8">
-    <div class="max-w-7xl mx-auto">
+    <div class="max-w-7xl mx-auto" x-data="{ activeActionId: null }">
         <?php if (isset($_SESSION['flash_success'])): ?>
             <div class="mb-5 rounded-lg border border-green-200 bg-green-50 p-4 text-sm font-semibold text-green-800">
                 <?= htmlspecialchars($_SESSION['flash_success']) ?>
@@ -203,102 +203,107 @@ function registrationPageUrl($page, $kegiatanId, array $filters = []) {
                                     <?php endif; ?>
                                 </td>
                                 <td class="sticky right-0 z-10 bg-white px-4 py-3 text-center shadow-[-8px_0_12px_-12px_rgba(15,23,42,0.45)]">
-                                    <div x-data="{ actionOpen: false }" class="text-left">
-                                        <button type="button" @click="actionOpen = true"
-                                            class="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-gray-100 px-3 py-2 text-xs font-bold text-gray-700 hover:bg-gray-200">
-                                            Kelola <i class="bi bi-chevron-down"></i>
-                                        </button>
-                                        <div x-show="actionOpen" x-cloak
-                                            class="fixed inset-0 z-40 bg-gray-900/30"
-                                            @click.self="actionOpen = false"></div>
-                                        <div x-show="actionOpen" x-cloak
-                                            class="fixed right-4 top-20 z-50 max-h-[calc(100vh-6rem)] w-[min(22rem,calc(100vw-2rem))] overflow-y-auto space-y-3 rounded-xl border border-gray-200 bg-white p-4 shadow-2xl">
-                                            <div class="flex items-center justify-between border-b pb-3">
-                                                <h2 class="font-bold text-gray-900">Kelola Peserta</h2>
-                                                <button type="button" @click="actionOpen = false"
-                                                    class="rounded-lg p-2 text-gray-500 hover:bg-gray-100" aria-label="Tutup panel aksi">
-                                                    <i class="bi bi-x-lg"></i>
-                                                </button>
-                                            </div>
-                                            <?php if ($row['participant_id'] !== null): ?>
-                                                <a href="/biodata/print?id=<?= (int)$row['id'] ?>" target="_blank"
-                                                   class="flex items-center gap-2 rounded-lg bg-gray-50 px-3 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-100">
-                                                    <i class="bi bi-file-pdf-fill text-red-600"></i>Cetak Biodata
-                                                </a>
-                                            <?php endif; ?>
-
-                                            <?php if (!empty($row['adjustment_history'])): ?>
-                                                <details class="rounded-lg border border-amber-200 bg-amber-50 p-3">
-                                                    <summary class="cursor-pointer text-xs font-bold text-amber-800">Riwayat Koreksi Admin</summary>
-                                                    <div class="mt-2 space-y-2">
-                                                        <?php foreach ($row['adjustment_history'] as $history): ?>
-                                                            <?php
-                                                            $actionLabels = [
-                                                                'move_wave' => 'Pindah gelombang',
-                                                                'admin_confirm' => 'Konfirmasi manual',
-                                                                'cancel_attendance' => 'Pembatalan',
-                                                            ];
-                                                            ?>
-                                                            <div class="whitespace-normal border-t border-amber-200 pt-2 text-xs text-amber-950">
-                                                                <strong><?= htmlspecialchars($actionLabels[$history['action_type']] ?? $history['action_type']) ?></strong>
-                                                                <div><?= htmlspecialchars($history['reason']) ?></div>
-                                                                <?php if ($history['action_type'] === 'move_wave'): ?>
-                                                                    <div><?= htmlspecialchars($history['from_wave_name'] ?? '-') ?> → <?= htmlspecialchars($history['to_wave_name'] ?? '-') ?></div>
-                                                                <?php endif; ?>
-                                                                <div class="text-amber-700"><?= htmlspecialchars($history['admin_name']) ?> · <?= htmlspecialchars($history['created_at']) ?></div>
-                                                            </div>
-                                                        <?php endforeach; ?>
-                                                    </div>
-                                                </details>
-                                            <?php endif; ?>
-
-                                            <?php if ((int) ($kegiatan['gelombang_enabled'] ?? 0) === 1 && $row['status'] !== 'attended'): ?>
-                                                <form action="/registrations/action" method="POST" class="space-y-2 border-t pt-3">
-                                                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($_SESSION['csrf_token']) ?>">
-                                                    <input type="hidden" name="registration_id" value="<?= (int) $row['id'] ?>">
-                                                    <input type="hidden" name="attendance_action" value="move_wave">
-                                                    <label class="block text-xs font-bold text-gray-700">Pindahkan Gelombang</label>
-                                                    <select name="gelombang_id" required class="w-full rounded border px-2 py-2 text-sm">
-                                                        <?php foreach ($gelombangOptions as $wave): ?>
-                                                            <option value="<?= (int) $wave['id'] ?>" <?= (int) $row['gelombang_id'] === (int) $wave['id'] ? 'selected' : '' ?>>
-                                                                <?= htmlspecialchars($wave['nama']) ?> —
-                                                                <?= !empty($wave['tanggal']) ? htmlspecialchars(date('d/m/Y', strtotime($wave['tanggal']))) : 'jadwal belum diatur' ?>
-                                                            </option>
-                                                        <?php endforeach; ?>
-                                                    </select>
-                                                    <textarea name="reason" required minlength="5" maxlength="500" rows="2" class="w-full rounded border px-2 py-2 text-sm" placeholder="Alasan pemindahan"></textarea>
-                                                    <button class="w-full rounded bg-indigo-600 px-3 py-2 text-xs font-bold text-white hover:bg-indigo-700">Pindahkan</button>
-                                                </form>
-                                            <?php endif; ?>
-
-                                            <?php if ($row['status'] !== 'attended'): ?>
-                                                <form action="/registrations/action" method="POST" class="space-y-2 border-t pt-3">
-                                                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($_SESSION['csrf_token']) ?>">
-                                                    <input type="hidden" name="registration_id" value="<?= (int) $row['id'] ?>">
-                                                    <input type="hidden" name="attendance_action" value="admin_confirm">
-                                                    <label class="block text-xs font-bold text-gray-700">Konfirmasi Manual</label>
-                                                    <textarea name="reason" required minlength="5" maxlength="500" rows="2" class="w-full rounded border px-2 py-2 text-sm" placeholder="Contoh: Peserta lupa konfirmasi"></textarea>
-                                                    <button class="w-full rounded bg-green-600 px-3 py-2 text-xs font-bold text-white hover:bg-green-700">Konfirmasi Kehadiran</button>
-                                                    <p class="text-[11px] text-gray-500">Aksi admin tidak dibatasi waktu dan radius.</p>
-                                                </form>
-                                            <?php else: ?>
-                                                <form action="/registrations/action" method="POST" class="space-y-2 border-t pt-3" onsubmit="return confirm('Batalkan konfirmasi kehadiran peserta ini?')">
-                                                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($_SESSION['csrf_token']) ?>">
-                                                    <input type="hidden" name="registration_id" value="<?= (int) $row['id'] ?>">
-                                                    <input type="hidden" name="attendance_action" value="cancel_attendance">
-                                                    <label class="block text-xs font-bold text-red-700">Batalkan Kehadiran</label>
-                                                    <textarea name="reason" required minlength="5" maxlength="500" rows="2" class="w-full rounded border border-red-200 px-2 py-2 text-sm" placeholder="Alasan pembatalan"></textarea>
-                                                    <button class="w-full rounded bg-red-600 px-3 py-2 text-xs font-bold text-white hover:bg-red-700">Batalkan Kehadiran</button>
-                                                </form>
-                                            <?php endif; ?>
-                                        </div>
-                                    </div>
+                                    <button type="button" @click="activeActionId = <?= (int) $row['id'] ?>"
+                                        class="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-gray-100 px-3 py-2 text-xs font-bold text-gray-700 hover:bg-gray-200">
+                                        Kelola <i class="bi bi-chevron-down"></i>
+                                    </button>
                                 </td>
                             </tr>
                         <?php endforeach; ?>
                     </tbody>
                 </table>
             </div>
+
+            <?php foreach ($registrations as $row): ?>
+                <div x-show="activeActionId === <?= (int) $row['id'] ?>" x-cloak
+                    class="fixed inset-0 z-40 bg-gray-900/30"
+                    @click.self="activeActionId = null"></div>
+                <div x-show="activeActionId === <?= (int) $row['id'] ?>" x-cloak
+                    class="fixed right-4 top-20 z-50 max-h-[calc(100vh-6rem)] w-[min(22rem,calc(100vw-2rem))] overflow-y-auto space-y-3 rounded-xl border border-gray-200 bg-white p-4 shadow-2xl">
+                    <div class="flex items-center justify-between border-b pb-3">
+                        <div>
+                            <h2 class="font-bold text-gray-900">Kelola Peserta</h2>
+                            <p class="text-xs text-gray-500"><?= htmlspecialchars($row['nama_lengkap']) ?></p>
+                        </div>
+                        <button type="button" @click="activeActionId = null"
+                            class="rounded-lg p-2 text-gray-500 hover:bg-gray-100" aria-label="Tutup panel aksi">
+                            <i class="bi bi-x-lg"></i>
+                        </button>
+                    </div>
+
+                    <?php if ($row['participant_id'] !== null): ?>
+                        <a href="/biodata/print?id=<?= (int)$row['id'] ?>" target="_blank"
+                            class="flex items-center gap-2 rounded-lg bg-gray-50 px-3 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-100">
+                            <i class="bi bi-file-pdf-fill text-red-600"></i>Cetak Biodata
+                        </a>
+                    <?php endif; ?>
+
+                    <?php if (!empty($row['adjustment_history'])): ?>
+                        <details class="rounded-lg border border-amber-200 bg-amber-50 p-3">
+                            <summary class="cursor-pointer text-xs font-bold text-amber-800">Riwayat Koreksi Admin</summary>
+                            <div class="mt-2 space-y-2">
+                                <?php foreach ($row['adjustment_history'] as $history): ?>
+                                    <?php
+                                    $actionLabels = [
+                                        'move_wave' => 'Pindah gelombang',
+                                        'admin_confirm' => 'Konfirmasi manual',
+                                        'cancel_attendance' => 'Pembatalan',
+                                    ];
+                                    ?>
+                                    <div class="whitespace-normal border-t border-amber-200 pt-2 text-xs text-amber-950">
+                                        <strong><?= htmlspecialchars($actionLabels[$history['action_type']] ?? $history['action_type']) ?></strong>
+                                        <div><?= htmlspecialchars($history['reason']) ?></div>
+                                        <?php if ($history['action_type'] === 'move_wave'): ?>
+                                            <div><?= htmlspecialchars($history['from_wave_name'] ?? '-') ?> → <?= htmlspecialchars($history['to_wave_name'] ?? '-') ?></div>
+                                        <?php endif; ?>
+                                        <div class="text-amber-700"><?= htmlspecialchars($history['admin_name']) ?> · <?= htmlspecialchars($history['created_at']) ?></div>
+                                    </div>
+                                <?php endforeach; ?>
+                            </div>
+                        </details>
+                    <?php endif; ?>
+
+                    <?php if ((int) ($kegiatan['gelombang_enabled'] ?? 0) === 1 && $row['status'] !== 'attended'): ?>
+                        <form action="/registrations/action" method="POST" class="space-y-2 border-t pt-3">
+                            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($_SESSION['csrf_token']) ?>">
+                            <input type="hidden" name="registration_id" value="<?= (int) $row['id'] ?>">
+                            <input type="hidden" name="attendance_action" value="move_wave">
+                            <label class="block text-xs font-bold text-gray-700">Pindahkan Gelombang</label>
+                            <select name="gelombang_id" required class="w-full rounded border px-2 py-2 text-sm">
+                                <?php foreach ($gelombangOptions as $wave): ?>
+                                    <option value="<?= (int) $wave['id'] ?>" <?= (int) $row['gelombang_id'] === (int) $wave['id'] ? 'selected' : '' ?>>
+                                        <?= htmlspecialchars($wave['nama']) ?> —
+                                        <?= !empty($wave['tanggal']) ? htmlspecialchars(date('d/m/Y', strtotime($wave['tanggal']))) : 'jadwal belum diatur' ?>
+                                    </option>
+                                <?php endforeach; ?>
+                            </select>
+                            <textarea name="reason" required minlength="5" maxlength="500" rows="2" class="w-full rounded border px-2 py-2 text-sm" placeholder="Alasan pemindahan"></textarea>
+                            <button class="w-full rounded bg-indigo-600 px-3 py-2 text-xs font-bold text-white hover:bg-indigo-700">Pindahkan</button>
+                        </form>
+                    <?php endif; ?>
+
+                    <?php if ($row['status'] !== 'attended'): ?>
+                        <form action="/registrations/action" method="POST" class="space-y-2 border-t pt-3">
+                            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($_SESSION['csrf_token']) ?>">
+                            <input type="hidden" name="registration_id" value="<?= (int) $row['id'] ?>">
+                            <input type="hidden" name="attendance_action" value="admin_confirm">
+                            <label class="block text-xs font-bold text-gray-700">Konfirmasi Manual</label>
+                            <textarea name="reason" required minlength="5" maxlength="500" rows="2" class="w-full rounded border px-2 py-2 text-sm" placeholder="Contoh: Peserta lupa konfirmasi"></textarea>
+                            <button class="w-full rounded bg-green-600 px-3 py-2 text-xs font-bold text-white hover:bg-green-700">Konfirmasi Kehadiran</button>
+                            <p class="text-[11px] text-gray-500">Aksi admin tidak dibatasi waktu dan radius.</p>
+                        </form>
+                    <?php else: ?>
+                        <form action="/registrations/action" method="POST" class="space-y-2 border-t pt-3" onsubmit="return confirm('Batalkan konfirmasi kehadiran peserta ini?')">
+                            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($_SESSION['csrf_token']) ?>">
+                            <input type="hidden" name="registration_id" value="<?= (int) $row['id'] ?>">
+                            <input type="hidden" name="attendance_action" value="cancel_attendance">
+                            <label class="block text-xs font-bold text-red-700">Batalkan Kehadiran</label>
+                            <textarea name="reason" required minlength="5" maxlength="500" rows="2" class="w-full rounded border border-red-200 px-2 py-2 text-sm" placeholder="Alasan pembatalan"></textarea>
+                            <button class="w-full rounded bg-red-600 px-3 py-2 text-xs font-bold text-white hover:bg-red-700">Batalkan Kehadiran</button>
+                        </form>
+                    <?php endif; ?>
+                </div>
+            <?php endforeach; ?>
 
             <?php if ($pagination['total_pages'] > 1): ?>
                 <div class="flex flex-col gap-3 border-t border-gray-100 px-4 py-4 md:flex-row md:items-center md:justify-between">
