@@ -55,8 +55,8 @@ function registrationPageUrl($page, $kegiatanId, array $filters = []) {
                 <p class="mt-1 font-semibold text-blue-950"><?= htmlspecialchars($kegiatan['nomor_surat_undangan'] ?? '-') ?></p>
             </div>
             <div class="rounded-xl border border-gray-100 bg-white p-4 md:col-span-2">
-                <p class="text-sm font-semibold text-gray-900">Token untuk konfirmasi kehadiran ada pada kolom Token.</p>
-                <p class="mt-1 text-sm text-gray-600">Pada hari pelaksanaan, peserta yang sudah mengisi biodata cukup memasukkan token tersebut dan nomor surat undangan di halaman presensi.</p>
+                <p class="text-sm font-semibold text-gray-900">Token reservasi digunakan peserta untuk konfirmasi kehadiran aktual.</p>
+                <p class="mt-1 text-sm text-gray-600">Reservasi belum dihitung sebagai kehadiran. Peserta memasukkan token pada hari dan jam pelaksanaan kegiatan.</p>
             </div>
         </div>
 
@@ -70,7 +70,7 @@ function registrationPageUrl($page, $kegiatanId, array $filters = []) {
                 <p class="mt-1 text-2xl font-bold text-green-900"><?= number_format((int) $registrationSummary['attended']) ?></p>
             </div>
             <div class="rounded-xl border border-blue-100 bg-blue-50 p-4">
-                <p class="text-xs font-bold uppercase tracking-wide text-blue-600">Belum Konfirmasi</p>
+                <p class="text-xs font-bold uppercase tracking-wide text-blue-600">Reservasi / Belum Hadir</p>
                 <p class="mt-1 text-2xl font-bold text-blue-900"><?= number_format((int) $registrationSummary['registered']) ?></p>
             </div>
             <div class="rounded-xl border border-red-100 bg-red-50 p-4">
@@ -91,7 +91,7 @@ function registrationPageUrl($page, $kegiatanId, array $filters = []) {
                 </label>
                 <select name="status" class="rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm focus:border-blue-500 focus:outline-none">
                     <option value="">Semua status</option>
-                    <option value="registered" <?= $filters['status'] === 'registered' ? 'selected' : '' ?>>Belum konfirmasi</option>
+                    <option value="registered" <?= $filters['status'] === 'registered' ? 'selected' : '' ?>>Reservasi / belum hadir</option>
                     <option value="attended" <?= $filters['status'] === 'attended' ? 'selected' : '' ?>>Sudah hadir</option>
                     <option value="cancelled" <?= $filters['status'] === 'cancelled' ? 'selected' : '' ?>>Dibatalkan</option>
                 </select>
@@ -143,10 +143,10 @@ function registrationPageUrl($page, $kegiatanId, array $filters = []) {
                             <tr class="hover:bg-gray-50">
                                 <td class="px-4 py-3">
                                     <div class="font-semibold text-gray-900"><?= htmlspecialchars($row['nama_lengkap']) ?></div>
-                                    <div class="text-xs text-gray-500"><?= htmlspecialchars($row['hp']) ?> | <?= htmlspecialchars($row['email']) ?></div>
+                                    <div class="text-xs text-gray-500"><?= htmlspecialchars($row['hp'] ?? '') ?> | <?= htmlspecialchars($row['email'] ?? '') ?></div>
                                 </td>
-                                <td class="px-4 py-3 text-sm text-gray-700" title="<?= htmlspecialchars($row['nik']) ?>">
-                                    <?= htmlspecialchars(maskNikList($row['nik'])) ?>
+                                <td class="px-4 py-3 text-sm text-gray-700" title="<?= htmlspecialchars($row['nik'] ?? '') ?>">
+                                    <?= htmlspecialchars(maskNikList((string) ($row['nik'] ?? ''))) ?>
                                 </td>
                                 <td class="px-4 py-3">
                                     <div class="text-sm text-gray-900"><?= htmlspecialchars($row['jabatan']) ?></div>
@@ -173,7 +173,7 @@ function registrationPageUrl($page, $kegiatanId, array $filters = []) {
                                         : ($row['status'] === 'cancelled' ? 'bg-red-100 text-red-700' : 'bg-blue-100 text-blue-700');
                                     $statusLabel = $row['status'] === 'attended'
                                         ? 'Sudah Hadir'
-                                        : ($row['status'] === 'cancelled' ? 'Dibatalkan' : 'Terdaftar');
+                                        : ($row['status'] === 'cancelled' ? 'Dibatalkan' : 'Reservasi');
                                     ?>
                                     <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold <?= $statusClass ?>">
                                         <?= $statusLabel ?>
@@ -190,7 +190,9 @@ function registrationPageUrl($page, $kegiatanId, array $filters = []) {
                                         <?php endif; ?>
                                     <?php endif; ?>
                                 </td>
-                                <td class="px-4 py-3 text-sm text-gray-600"><?= htmlspecialchars($row['biodata_submitted_at']) ?></td>
+                                <td class="px-4 py-3 text-sm text-gray-600">
+                                    <?= $row['biodata_submitted_at'] ? htmlspecialchars($row['biodata_submitted_at']) : '<span class="text-gray-400">Tidak diisi</span>' ?>
+                                </td>
                                 <td class="px-4 py-3 text-sm text-gray-600">
                                     <?= htmlspecialchars($row['attendance_confirmed_at'] ?? '-') ?>
                                     <?php if ($row['attendance_distance_meters'] !== null): ?>
@@ -206,10 +208,12 @@ function registrationPageUrl($page, $kegiatanId, array $filters = []) {
                                             Kelola <i class="bi bi-chevron-down"></i>
                                         </summary>
                                         <div class="mt-2 w-80 space-y-3 rounded-xl border border-gray-200 bg-white p-4 shadow-xl">
-                                            <a href="/biodata/print?id=<?= (int)$row['id'] ?>" target="_blank"
-                                               class="flex items-center gap-2 rounded-lg bg-gray-50 px-3 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-100">
-                                                <i class="bi bi-file-pdf-fill text-red-600"></i>Cetak Biodata
-                                            </a>
+                                            <?php if ($row['participant_id'] !== null): ?>
+                                                <a href="/biodata/print?id=<?= (int)$row['id'] ?>" target="_blank"
+                                                   class="flex items-center gap-2 rounded-lg bg-gray-50 px-3 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-100">
+                                                    <i class="bi bi-file-pdf-fill text-red-600"></i>Cetak Biodata
+                                                </a>
+                                            <?php endif; ?>
 
                                             <?php if (!empty($row['adjustment_history'])): ?>
                                                 <details class="rounded-lg border border-amber-200 bg-amber-50 p-3">

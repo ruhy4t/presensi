@@ -60,6 +60,7 @@ class AttendanceController
             $tanggalPelaksanaan = $timing['date'];
             $isBeforeEvent = $timing['is_before_confirmation'] && !$timing['is_after_event'];
             $isEventDay = $timing['is_event_day'] && $timing['can_confirm_attendance'];
+            $canConfirmAttendance = $timing['can_confirm_attendance'];
             $isAfterEvent = $timing['is_after_event'];
             $confirmationOpenLabel = $timing['confirmation_open_label'];
             $needsBiodata = ($kegiatan['perlu_biodata'] ?? 'Ya') === 'Ya';
@@ -106,9 +107,16 @@ class AttendanceController
                        kg.nama AS gelombang_nama, kg.tanggal AS gelombang_tanggal,
                        kg.waktu_mulai AS gelombang_waktu_mulai, kg.waktu_selesai AS gelombang_waktu_selesai,
                        kg.presensi_mulai AS gelombang_presensi_mulai,
-                       kg.presensi_selesai AS gelombang_presensi_selesai, p.*
+                       kg.presensi_selesai AS gelombang_presensi_selesai,
+                       COALESCE(p.nama_lengkap, pr.reservation_name) AS nama_lengkap,
+                       p.tempat_lahir, p.tanggal_lahir, p.pangkat_gol, p.nip, p.nik,
+                       COALESCE(p.jabatan, pr.reservation_jabatan) AS jabatan,
+                       COALESCE(p.unit_kerja, pr.reservation_instansi) AS unit_kerja,
+                       p.alamat_unit_kerja, p.telepon_unit_kerja, p.alamat_rumah,
+                       COALESCE(p.hp, pr.reservation_hp) AS hp, p.email,
+                       COALESCE(p.signature_file, pr.reservation_signature_file) AS signature_file
                 FROM participant_registrations pr
-                INNER JOIN participants p ON p.id = pr.participant_id
+                LEFT JOIN participants p ON p.id = pr.participant_id
                 INNER JOIN kegiatan k ON k.id = pr.kegiatan_id
                 LEFT JOIN kegiatan_gelombang kg ON kg.id = pr.gelombang_id
                 WHERE pr.kegiatan_id = ?
@@ -245,6 +253,11 @@ class AttendanceController
             return;
         }
 
+        if ($mode === 'reservation') {
+            $this->storeReservation();
+            return;
+        }
+
         if ($mode === 'token_confirm') {
             $this->confirmByToken();
             return;
@@ -278,6 +291,10 @@ class AttendanceController
             return;
         }
 
+        if (($kegiatan['perlu_biodata'] ?? 'Ya') !== 'Ya') {
+            $this->jsonError('Kegiatan ini tidak memerlukan biodata.');
+            return;
+        }
         if (!KegiatanSchoolService::valid($pdo, (int) $kegiatanId, $data['unit_kerja'])) {
             $this->jsonError('Pilih sekolah dari daftar sekolah kegiatan ini.');
             return;
@@ -288,7 +305,6 @@ class AttendanceController
             $this->jsonError('Kegiatan sudah selesai.');
             return;
         }
-
         $gelombangId = $this->resolveGelombangId($kegiatan, $_POST['gelombang_id'] ?? null);
         if ((int) ($kegiatan['gelombang_enabled'] ?? 0) === 1 && $gelombangId === null) {
             $this->jsonError('Gelombang wajib dipilih sesuai undangan.');
@@ -327,7 +343,7 @@ class AttendanceController
                 }
 
                 $pdo->commit();
-                $this->jsonSuccess('Biodata dan konfirmasi kehadiran berhasil disimpan.', [
+                $this->jsonSuccess('Konfirmasi kehadiran berhasil disimpan.', [
                     'attendance_confirmed' => true,
                     'token' => null
                 ]);
@@ -335,7 +351,7 @@ class AttendanceController
             }
 
             $pdo->commit();
-            $this->jsonSuccess('Biodata berhasil disimpan. Simpan token ini untuk konfirmasi kehadiran saat presensi sudah dibuka.', [
+            $this->jsonSuccess('Reservasi berhasil disimpan. Simpan token ini untuk konfirmasi kehadiran pada hari kegiatan.', [
                 'attendance_confirmed' => false,
                 'token' => $registration['token_code']
             ]);
@@ -352,6 +368,130 @@ class AttendanceController
             }
             $this->deleteSignatureFile($signatureFile);
             $this->jsonError($e->getMessage());
+        }
+    }
+
+    private function storeReservation(): void
+    {
+        global $pdo;
+
+        $kegiatanId = filter_var($_POST['kegiatan_id'] ?? null, FILTER_VALIDATE_INT);
+        $nama = trim((string) ($_POST['nama'] ?? ''));
+        $instansi = trim((string) ($_POST['instansi'] ?? ''));
+        $jabatan = trim((string) ($_POST['jabatan'] ?? ''));
+        $hp = trim((string) ($_POST['hp'] ?? ''));
+        $signatureData = (string) ($_POST['signature'] ?? '');
+
+        if (!$kegiatanId || $nama === '' || $instansi === '' || $jabatan === '' || $hp === '') {
+            $this->jsonError('Nama, instansi, jabatan, dan nomor HP wajib diisi.');
+            return;
+        }
+        foreach ([
+            [$nama, 200],
+            [$instansi, 200],
+            [$jabatan, 150],
+            [$hp, 30],
+        ] as [$value, $maximumLength]) {
+            $length = preg_match_all('/./us', $value);
+            if ($length === false || $length > $maximumLength) {
+                $this->jsonError('Salah satu data reservasi melebihi panjang yang diizinkan.');
+                return;
+            }
+        }
+        if (empty($_POST['bersedia_hadir'])) {
+            $this->jsonError('Pernyataan kesediaan hadir wajib dicentang.');
+            return;
+        }
+        if (strlen($signatureData) > 1024 * 1024 * 2 || $signatureData === '') {
+            $this->jsonError('Tanda tangan wajib diisi dan ukurannya tidak boleh lebih dari 2 MB.');
+            return;
+        }
+
+        $kegiatan = $this->getKegiatan($kegiatanId);
+        if (!$kegiatan) {
+            $this->jsonError('Kegiatan tidak ditemukan atau sudah ditutup.');
+            return;
+        }
+        if (($kegiatan['perlu_biodata'] ?? 'Ya') !== 'Tidak') {
+            $this->jsonError('Kegiatan ini mewajibkan pengisian biodata.');
+            return;
+        }
+        if ((int) ($kegiatan['gelombang_enabled'] ?? 0) === 1) {
+            $this->jsonError('Kegiatan bergelombang harus menggunakan reservasi biodata.');
+            return;
+        }
+        if (!KegiatanSchoolService::valid($pdo, $kegiatanId, $instansi)) {
+            $this->jsonError('Pilih sekolah dari daftar sekolah kegiatan ini.');
+            return;
+        }
+
+        $timing = $this->getEventTiming($kegiatan);
+        if ($timing['is_after_event'] && $kegiatan['status'] !== 'Aktif') {
+            $this->jsonError('Kegiatan sudah selesai.');
+            return;
+        }
+        if ($timing['can_confirm_attendance']) {
+            $this->jsonError('Jendela presensi sudah dibuka. Gunakan formulir konfirmasi kehadiran langsung.');
+            return;
+        }
+        if ($timing['is_after_event']) {
+            $this->jsonError('Kegiatan sudah selesai.');
+            return;
+        }
+
+        $signatureFile = $this->saveSignature($signatureData);
+        if (!$signatureFile) {
+            $this->jsonError('Tanda tangan tidak valid atau gagal disimpan.');
+            return;
+        }
+
+        try {
+            $pdo->beginTransaction();
+            $activityLock = $pdo->prepare('SELECT id FROM kegiatan WHERE id = ? LIMIT 1 FOR UPDATE');
+            $activityLock->execute([$kegiatanId]);
+            $existingStmt = $pdo->prepare("
+                SELECT pr.id
+                FROM participant_registrations pr
+                LEFT JOIN participants p ON p.id = pr.participant_id
+                WHERE pr.kegiatan_id = ?
+                  AND COALESCE(p.nama_lengkap, pr.reservation_name) = ?
+                  AND COALESCE(p.hp, pr.reservation_hp) = ?
+                LIMIT 1
+            ");
+            $existingStmt->execute([$kegiatanId, $nama, $hp]);
+            if ($existingStmt->fetch()) {
+                $pdo->rollBack();
+                $this->deleteSignatureFile($signatureFile);
+                $this->jsonError('Reservasi dengan nama dan nomor HP ini sudah tercatat.');
+                return;
+            }
+
+            $token = $this->generateUniqueToken($kegiatanId);
+            $stmt = $pdo->prepare("
+                INSERT INTO participant_registrations
+                    (kegiatan_id, participant_id, token_code, status, biodata_submitted_at,
+                     reservation_name, reservation_instansi, reservation_jabatan,
+                     reservation_hp, reservation_signature_file, token_generated_at)
+                VALUES (?, NULL, ?, 'registered', NULL, ?, ?, ?, ?, ?, NOW())
+            ");
+            $stmt->execute([
+                $kegiatanId, $token, $nama, $instansi, $jabatan, $hp, $signatureFile
+            ]);
+            $pdo->commit();
+
+            $this->jsonSuccess('Reservasi berhasil disimpan. Simpan token ini untuk konfirmasi kehadiran pada hari kegiatan.', [
+                'attendance_confirmed' => false,
+                'token' => $token
+            ]);
+        } catch (PDOException $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            $this->deleteSignatureFile($signatureFile);
+            error_log($e->getMessage());
+            $this->jsonError($e->getCode() === '23000'
+                ? 'Reservasi dengan nama dan nomor HP ini sudah tercatat.'
+                : 'Terjadi kesalahan sistem saat menyimpan reservasi.');
         }
     }
 
@@ -383,9 +523,14 @@ class AttendanceController
             $pdo->beginTransaction();
 
             $stmt = $pdo->prepare("
-                SELECT pr.id AS registration_id, pr.status, pr.gelombang_id, p.*
+                SELECT pr.id AS registration_id, pr.status, pr.gelombang_id,
+                       COALESCE(p.nama_lengkap, pr.reservation_name) AS nama_lengkap,
+                       COALESCE(p.jabatan, pr.reservation_jabatan) AS jabatan,
+                       COALESCE(p.unit_kerja, pr.reservation_instansi) AS unit_kerja,
+                       COALESCE(p.hp, pr.reservation_hp) AS hp,
+                       COALESCE(p.signature_file, pr.reservation_signature_file) AS signature_file
                 FROM participant_registrations pr
-                INNER JOIN participants p ON p.id = pr.participant_id
+                LEFT JOIN participants p ON p.id = pr.participant_id
                 INNER JOIN kegiatan k ON k.id = pr.kegiatan_id
                 WHERE pr.kegiatan_id = ?
                   AND pr.token_code = ?
@@ -766,6 +911,10 @@ class AttendanceController
             return;
         }
 
+        if (($kegiatan['perlu_biodata'] ?? 'Ya') !== 'Tidak') {
+            $this->jsonError('Kegiatan ini mewajibkan pengisian biodata.');
+            return;
+        }
         if (!KegiatanSchoolService::valid($pdo, (int) $kegiatanId, $instansi)) {
             $this->jsonError('Pilih sekolah dari daftar sekolah kegiatan ini.');
             return;
@@ -797,6 +946,42 @@ class AttendanceController
 
         try {
             $pdo->beginTransaction();
+            $reservationStmt = $pdo->prepare("
+                SELECT id, status, gelombang_id
+                FROM participant_registrations
+                WHERE kegiatan_id = ? AND participant_id IS NULL
+                  AND reservation_name = ? AND reservation_hp = ?
+                LIMIT 1 FOR UPDATE
+            ");
+            $reservationStmt->execute([$kegiatanId, $nama, $hp]);
+            $reservation = $reservationStmt->fetch();
+            if ($reservation) {
+                $participant = [
+                    'nama_lengkap' => $nama,
+                    'unit_kerja' => $instansi,
+                    'jabatan' => $jabatan,
+                    'hp' => $hp,
+                    'signature_file' => $fileName,
+                    'gelombang_id' => $reservation['gelombang_id'],
+                ];
+                $confirmResult = $this->confirmAttendance(
+                    $reservation['id'],
+                    $kegiatanId,
+                    $participant,
+                    false,
+                    $kegiatan
+                );
+                if (!$confirmResult['ok']) {
+                    $pdo->rollBack();
+                    $this->deleteSignatureFile($fileName);
+                    $this->jsonError($confirmResult['message']);
+                    return;
+                }
+                $pdo->commit();
+                $this->jsonSuccess('Konfirmasi kehadiran berhasil disimpan.');
+                return;
+            }
+
             $stmtVal = $pdo->prepare("SELECT id FROM attendances WHERE kegiatan_id = ? AND nama = ? AND hp = ? LIMIT 1 FOR UPDATE");
             $stmtVal->execute([$kegiatanId, $nama, $hp]);
             if ($stmtVal->fetch()) {
@@ -855,15 +1040,6 @@ class AttendanceController
         return $stmt->fetch();
     }
 
-    private function getParticipant($participantId)
-    {
-        global $pdo;
-
-        $stmt = $pdo->prepare("SELECT * FROM participants WHERE id = ? LIMIT 1");
-        $stmt->execute([$participantId]);
-        return $stmt->fetch();
-    }
-
     private function getGelombangOptions(int $kegiatanId): array
     {
         global $pdo;
@@ -916,6 +1092,15 @@ class AttendanceController
         ");
         $stmt->execute([$gelombangId, $kegiatanId]);
         return $stmt->fetch() ?: null;
+    }
+
+    private function getParticipant($participantId)
+    {
+        global $pdo;
+
+        $stmt = $pdo->prepare("SELECT * FROM participants WHERE id = ? LIMIT 1");
+        $stmt->execute([$participantId]);
+        return $stmt->fetch();
     }
 
     private function canParticipantConfirmNow(array $kegiatan, ?int $gelombangId): bool

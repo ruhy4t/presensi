@@ -20,7 +20,7 @@ function participantStatusLabel(string $status): array
     return match ($status) {
         'attended' => ['Sudah hadir', 'bg-green-100 text-green-700'],
         'cancelled' => ['Dibatalkan', 'bg-red-100 text-red-700'],
-        default => ['Terdaftar', 'bg-blue-100 text-blue-700'],
+        default => ['Reservasi', 'bg-blue-100 text-blue-700'],
     };
 }
 ?>
@@ -78,7 +78,7 @@ function participantStatusLabel(string $status): array
                             </label>
                             <select name="status" class="rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm">
                                 <option value="">Semua status</option>
-                                <option value="registered" <?= $filters['status'] === 'registered' ? 'selected' : '' ?>>Terdaftar</option>
+                                <option value="registered" <?= $filters['status'] === 'registered' ? 'selected' : '' ?>>Reservasi / belum hadir</option>
                                 <option value="attended" <?= $filters['status'] === 'attended' ? 'selected' : '' ?>>Sudah hadir</option>
                                 <option value="cancelled" <?= $filters['status'] === 'cancelled' ? 'selected' : '' ?>>Dibatalkan</option>
                             </select>
@@ -116,7 +116,9 @@ function participantStatusLabel(string $status): array
                                         <tr class="align-top hover:bg-gray-50">
                                             <td class="px-4 py-3">
                                                 <div class="font-semibold text-gray-900"><?= htmlspecialchars($row['nama_lengkap']) ?></div>
-                                                <div class="mt-1 text-xs text-gray-500" title="<?= htmlspecialchars($row['nik']) ?>"><?= htmlspecialchars(maskParticipantNik($row['nik'])) ?></div>
+                                                <div class="mt-1 text-xs text-gray-500" title="<?= htmlspecialchars($row['nik'] ?? '') ?>">
+                                                    <?= $row['nik'] ? htmlspecialchars(maskParticipantNik($row['nik'])) : 'Biodata tidak diisi' ?>
+                                                </div>
                                                 <div class="text-xs text-gray-500"><?= htmlspecialchars($row['hp']) ?></div>
                                             </td>
                                             <td class="px-4 py-3 text-sm">
@@ -135,7 +137,7 @@ function participantStatusLabel(string $status): array
                                             </td>
                                             <td class="px-4 py-3"><span class="inline-flex rounded-full px-2.5 py-1 text-xs font-bold <?= $statusClass ?>"><?= $statusLabel ?></span></td>
                                             <td class="px-4 py-3">
-                                                <a href="/registrations?id=<?= (int) $row['kegiatan_id'] ?>&q=<?= urlencode($row['nik']) ?>"
+                                                <a href="/registrations?id=<?= (int) $row['kegiatan_id'] ?>&q=<?= urlencode((string) ($row['nik'] ?? $row['nama_lengkap'])) ?>"
                                                     class="whitespace-nowrap text-sm font-semibold text-blue-600 hover:underline">Lihat di kegiatan</a>
                                             </td>
                                         </tr>

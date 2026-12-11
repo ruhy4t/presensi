@@ -252,7 +252,7 @@ $kegiatanListJson = array_map(function($keg) use ($user, $pdo) {
                                         <span
                                             class="px-2.5 py-0.5 rounded-full text-xs font-medium"
                                             :class="kegiatan.perlu_biodata === 'Ya' ? 'bg-purple-100 text-purple-800' : 'bg-gray-100 text-gray-700'"
-                                            x-text="kegiatan.perlu_biodata === 'Ya' ? 'Biodata' : 'Presensi'">
+                                            x-text="kegiatan.perlu_biodata === 'Ya' ? 'Biodata wajib' : 'Reservasi tanpa biodata'">
                                         </span>
                                     </div>
                                     <div class="dropdown relative" x-data="{ open: false }">
@@ -459,8 +459,8 @@ $kegiatanListJson = array_map(function($keg) use ($user, $pdo) {
                                     <label class="block text-gray-700 text-sm font-bold mb-2">Perlu Biodata *</label>
                                     <select name="perlu_biodata" x-model="perlu" @change="$dispatch('perlu-biodata-add', perlu)"
                                         class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:ring focus:border-blue-500">
-                                        <option value="Ya">Ya</option>
-                                        <option value="Tidak">Tidak</option>
+                                        <option value="Ya">Ya — biodata lengkap wajib</option>
+                                        <option value="Tidak">Tidak — data dasar reservasi</option>
                                     </select>
                                 </div>
                                 <div x-data="{ perlu: 'Ya' }" @perlu-biodata-add.window="perlu = $event.detail" class="md:col-span-2">
@@ -651,8 +651,8 @@ $kegiatanListJson = array_map(function($keg) use ($user, $pdo) {
                                     <label class="block text-gray-700 text-sm font-bold mb-2">Perlu Biodata *</label>
                                     <select name="perlu_biodata" x-model="editData.perlu_biodata"
                                         class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:ring focus:border-blue-500">
-                                        <option value="Ya">Ya</option>
-                                        <option value="Tidak">Tidak</option>
+                                        <option value="Ya">Ya — biodata lengkap wajib</option>
+                                        <option value="Tidak">Tidak — data dasar reservasi</option>
                                     </select>
                                 </div>
                                 <div class="md:col-span-2">

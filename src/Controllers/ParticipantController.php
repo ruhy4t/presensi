@@ -30,8 +30,9 @@ class ParticipantController
         }
         if ($filters['q'] !== '') {
             $where[] = "(
-                p.nama_lengkap LIKE :search_name OR p.nik LIKE :search_nik
-                OR p.nip LIKE :search_nip OR p.unit_kerja LIKE :search_unit
+                COALESCE(p.nama_lengkap, pr.reservation_name) LIKE :search_name
+                OR p.nik LIKE :search_nik OR p.nip LIKE :search_nip
+                OR COALESCE(p.unit_kerja, pr.reservation_instansi) LIKE :search_unit
                 OR k.nama_kegiatan LIKE :search_activity
             )";
             $search = ListFilterService::like($filters['q']);
@@ -48,7 +49,7 @@ class ParticipantController
         $countStmt = $pdo->prepare("
             SELECT COUNT(*)
             FROM participant_registrations pr
-            INNER JOIN participants p ON p.id = pr.participant_id
+            LEFT JOIN participants p ON p.id = pr.participant_id
             INNER JOIN kegiatan k ON k.id = pr.kegiatan_id
             WHERE {$whereSql}
         ");
@@ -60,13 +61,17 @@ class ParticipantController
 
         $stmt = $pdo->prepare("
             SELECT pr.id AS registration_id, pr.status, pr.biodata_submitted_at,
-                   pr.attendance_confirmed_at, p.id AS participant_id, p.nama_lengkap,
-                   p.nik, p.nip, p.jabatan, p.unit_kerja, p.hp, p.email,
+                   pr.attendance_confirmed_at, p.id AS participant_id,
+                   COALESCE(p.nama_lengkap, pr.reservation_name) AS nama_lengkap,
+                   p.nik, p.nip, p.email,
+                   COALESCE(p.jabatan, pr.reservation_jabatan) AS jabatan,
+                   COALESCE(p.unit_kerja, pr.reservation_instansi) AS unit_kerja,
+                   COALESCE(p.hp, pr.reservation_hp) AS hp,
                    k.id AS kegiatan_id, k.nama_kegiatan, k.tanggal_pelaksanaan,
                    k.tanggal_selesai, k.tempat_pelaksanaan,
                    kg.nama AS gelombang_nama
             FROM participant_registrations pr
-            INNER JOIN participants p ON p.id = pr.participant_id
+            LEFT JOIN participants p ON p.id = pr.participant_id
             INNER JOIN kegiatan k ON k.id = pr.kegiatan_id
             LEFT JOIN kegiatan_gelombang kg ON kg.id = pr.gelombang_id
             WHERE {$whereSql}
@@ -82,7 +87,8 @@ class ParticipantController
         $participantHistory = $stmt->fetchAll();
 
         $summaryStmt = $pdo->prepare("
-            SELECT COUNT(DISTINCT pr.participant_id) AS participants,
+            SELECT COUNT(DISTINCT pr.participant_id)
+                       + COUNT(DISTINCT CASE WHEN pr.participant_id IS NULL THEN pr.id END) AS participants,
                    COUNT(*) AS registrations,
                    SUM(pr.status = 'attended') AS attended
             FROM participant_registrations pr

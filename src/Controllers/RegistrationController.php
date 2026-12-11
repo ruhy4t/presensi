@@ -35,9 +35,12 @@ class RegistrationController
         if ($filters['q'] !== '') {
             $searchValue = ListFilterService::like($filters['q']);
             $where[] = "(
-                p.nama_lengkap LIKE :search_name OR p.nik LIKE :search_nik OR p.nip LIKE :search_nip
-                OR p.jabatan LIKE :search_job OR p.unit_kerja LIKE :search_unit
-                OR p.hp LIKE :search_phone OR p.email LIKE :search_email OR pr.token_code LIKE :search_token
+                COALESCE(p.nama_lengkap, pr.reservation_name) LIKE :search_name
+                OR p.nik LIKE :search_nik OR p.nip LIKE :search_nip
+                OR COALESCE(p.jabatan, pr.reservation_jabatan) LIKE :search_job
+                OR COALESCE(p.unit_kerja, pr.reservation_instansi) LIKE :search_unit
+                OR COALESCE(p.hp, pr.reservation_hp) LIKE :search_phone
+                OR p.email LIKE :search_email OR pr.token_code LIKE :search_token
             )";
             foreach (['name', 'nik', 'nip', 'job', 'unit', 'phone', 'email', 'token'] as $field) {
                 $params[':search_' . $field] = $searchValue;
@@ -54,7 +57,7 @@ class RegistrationController
         $countStmt = $pdo->prepare("
             SELECT COUNT(*)
             FROM participant_registrations pr
-            INNER JOIN participants p ON p.id = pr.participant_id
+            LEFT JOIN participants p ON p.id = pr.participant_id
             WHERE {$whereSql}
         ");
         $countStmt->execute($params);
@@ -68,13 +71,18 @@ class RegistrationController
         $offset = ($page - 1) * $perPage;
 
         $stmt = $pdo->prepare("
-            SELECT pr.*, p.nama_lengkap, p.nik, p.nip, p.jabatan, p.unit_kerja, p.hp, p.email,
+            SELECT pr.*,
+                   COALESCE(p.nama_lengkap, pr.reservation_name) AS nama_lengkap,
+                   p.nik, p.nip,
+                   COALESCE(p.jabatan, pr.reservation_jabatan) AS jabatan,
+                   COALESCE(p.unit_kerja, pr.reservation_instansi) AS unit_kerja,
+                   COALESCE(p.hp, pr.reservation_hp) AS hp, p.email,
                    kg.nama AS gelombang_nama, kg.tanggal AS gelombang_tanggal,
                    kg.waktu_mulai AS gelombang_waktu_mulai, kg.waktu_selesai AS gelombang_waktu_selesai,
                    confirmed_user.fullname AS confirmed_by_name,
                    cancelled_user.fullname AS cancelled_by_name
             FROM participant_registrations pr
-            INNER JOIN participants p ON p.id = pr.participant_id
+            LEFT JOIN participants p ON p.id = pr.participant_id
             LEFT JOIN kegiatan_gelombang kg ON kg.id = pr.gelombang_id
             LEFT JOIN users confirmed_user ON confirmed_user.id = pr.confirmed_by_user_id
             LEFT JOIN users cancelled_user ON cancelled_user.id = pr.attendance_cancelled_by_user_id
@@ -171,10 +179,15 @@ class RegistrationController
         try {
             $pdo->beginTransaction();
             $stmt = $pdo->prepare("
-                SELECT pr.*, p.nama_lengkap, p.unit_kerja, p.jabatan, p.hp, p.signature_file,
+                SELECT pr.*,
+                       COALESCE(p.nama_lengkap, pr.reservation_name) AS nama_lengkap,
+                       COALESCE(p.unit_kerja, pr.reservation_instansi) AS unit_kerja,
+                       COALESCE(p.jabatan, pr.reservation_jabatan) AS jabatan,
+                       COALESCE(p.hp, pr.reservation_hp) AS hp,
+                       COALESCE(p.signature_file, pr.reservation_signature_file) AS signature_file,
                        k.user_id AS kegiatan_user_id, k.gelombang_enabled
                 FROM participant_registrations pr
-                INNER JOIN participants p ON p.id = pr.participant_id
+                LEFT JOIN participants p ON p.id = pr.participant_id
                 INNER JOIN kegiatan k ON k.id = pr.kegiatan_id
                 WHERE pr.id = ?
                 LIMIT 1 FOR UPDATE

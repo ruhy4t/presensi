@@ -154,6 +154,53 @@ test('biodata form requires home address', function (): void {
     assertContainsText('Tanda tangan wajib diisi.', $controller);
 });
 
+test('reservations collect willingness, signature, and token without recording attendance', function (): void {
+    $view = file_get_contents(dirname(__DIR__) . '/src/Views/attendance_form.php');
+    $controller = file_get_contents(dirname(__DIR__) . '/src/Controllers/AttendanceController.php');
+    $migration = file_get_contents(dirname(__DIR__) . '/migrations/2026_12_11_reservation_without_biodata.sql');
+    if ($view === false || $controller === false || $migration === false) {
+        throw new RuntimeException('Reservation files cannot be read.');
+    }
+
+    assertContainsText('Saya bersedia hadir sesuai undangan', $view);
+    assertContainsText("formData.append('mode', directAttendance ? 'legacy' : 'reservation')", $view);
+    assertContainsText("if (\$mode === 'reservation')", $controller);
+    assertContainsText("VALUES (?, NULL, ?, 'registered', NULL", $controller);
+    assertContainsText("MODIFY COLUMN participant_id BIGINT UNSIGNED NULL", $migration);
+    assertContainsText("MODIFY COLUMN biodata_submitted_at DATETIME NULL DEFAULT NULL", $migration);
+    assertContainsText('reservation_signature_file', $migration);
+
+    $biodataStart = strpos($controller, 'private function storeBiodata()');
+    $reservationStart = strpos($controller, 'private function storeReservation(): void');
+    $confirmationStart = strpos($controller, 'private function confirmByToken()');
+    if ($biodataStart === false || $reservationStart === false || $confirmationStart === false) {
+        throw new RuntimeException('Reservation flow methods cannot be located.');
+    }
+    $biodataMethod = substr($controller, $biodataStart, $reservationStart - $biodataStart);
+    $reservationMethod = substr($controller, $reservationStart, $confirmationStart - $reservationStart);
+    if (str_contains($reservationMethod, 'confirmAttendance(') || str_contains($reservationMethod, 'INSERT INTO attendances')) {
+        throw new RuntimeException('A reservation must not create an attendance record.');
+    }
+    assertContainsText('$canConfirmNow = $this->canParticipantConfirmNow($kegiatan, $gelombangId)', $biodataMethod);
+    assertContainsText('if ($canConfirmNow)', $biodataMethod);
+    assertContainsText("if (\$timing['can_confirm_attendance'])", $reservationMethod);
+    assertContainsText("if (!\$timing['can_confirm_attendance'])", $controller);
+    assertContainsText('return this.canConfirmAttendance;', $view);
+    if (str_contains($biodataMethod, "if (\$timing['is_event_day']")) {
+        throw new RuntimeException('The existing biodata attendance flow must remain schedule-based.');
+    }
+
+    $legacyStart = strpos($controller, 'private function storeLegacyAttendance()');
+    $legacyEnd = strpos($controller, 'private function getKegiatan', $legacyStart);
+    if ($legacyStart === false || $legacyEnd === false) {
+        throw new RuntimeException('Legacy attendance flow cannot be located.');
+    }
+    $legacyMethod = substr($controller, $legacyStart, $legacyEnd - $legacyStart);
+    if (str_contains($legacyMethod, 'confirm_hadir')) {
+        throw new RuntimeException('The existing direct attendance flow must not gain a confirmation requirement.');
+    }
+});
+
 test('returning participants can prefill biodata by NIK', function (): void {
     $view = file_get_contents(dirname(__DIR__) . '/src/Views/attendance_form.php');
     $controller = file_get_contents(dirname(__DIR__) . '/src/Controllers/AttendanceController.php');

@@ -79,6 +79,20 @@ tersebut dapat diaktifkan melalui menu **Edit Kegiatan**.
 Untuk memperbarui dari versi 1.1.0, impor
 `migrations/2026_07_29_wave_schedule_admin.sql` setelah migration radius.
 
+### Reservasi kehadiran
+
+- Operator menentukan apakah biodata lengkap wajib pada pengaturan kegiatan.
+- Di luar jendela presensi lama, reservasi tanpa biodata menyimpan data dasar,
+  pernyataan kesediaan hadir, dan tanda tangan, lalu memberikan token.
+- Saat jendela presensi lama dibuka, peserta tanpa biodata dapat memakai alur
+  presensi langsung yang sudah ada atau mengonfirmasi reservasi dengan token.
+- Reservasi tidak dihitung sebagai kehadiran; pencatatan aktual tetap mengikuti
+  jadwal dan validasi radius yang berlaku.
+
+Untuk memperbarui database produksi, backup database terlebih dahulu lalu impor
+`migrations/2026_12_11_reservation_without_biodata.sql`. SQL tersebut aman
+diimpor ulang.
+
 ## Pemeriksaan Sebelum Deployment
 
 ```powershell

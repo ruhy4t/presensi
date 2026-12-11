@@ -54,7 +54,7 @@ Dashboard hanya menampilkan kegiatan yang dapat diakses oleh akun Anda. Jika daf
 |---|---|
 | Nama Kegiatan | Masukkan nama yang mudah dikenali peserta. |
 | Jenis Kegiatan | Pilih **Daring** atau **Luring**. |
-| Perlu Biodata | Pilih **Ya** jika peserta perlu mengisi biodata sebelum kegiatan; pilih **Tidak** untuk presensi langsung. |
+| Perlu Biodata | Pilih **Ya** jika peserta wajib mengisi biodata lengkap saat reservasi; pilih **Tidak** agar peserta mengisi data dasar reservasi saja. Pengaturan ini ditentukan operator, bukan peserta. |
 | Nomor Surat Undangan | Wajib diisi jika **Perlu Biodata** bernilai **Ya**. Berikan nomor yang benar kepada peserta karena akan dipakai saat konfirmasi. |
 | Tanggal Mulai / Selesai | Isi tanggal kegiatan. Tanggal selesai opsional untuk kegiatan lebih dari satu hari. Untuk kegiatan satu hari, cukup isi tanggal mulai. |
 | Jam Pelaksanaan | Isi rentang waktu yang mudah dipahami, misalnya `08:00–12:00 WIB`. |
@@ -82,29 +82,27 @@ Tautan/QR dapat digunakan peserta tanpa login operator. Untuk kegiatan yang perl
 
 > Screenshot beranda di atas diambil dari database lokal yang sedang tidak memiliki kegiatan aktif. Setelah kegiatan aktif dibuat, kartu kegiatan akan tampil pada halaman tersebut.
 
-## 5. Alur peserta mengisi biodata dan konfirmasi hadir
+## 5. Alur reservasi dan konfirmasi kehadiran peserta
 
 ![Diagram alur peserta dari tautan kegiatan sampai konfirmasi kehadiran](./images/alur-peserta.svg)
 
 ### Jika kegiatan memerlukan biodata
 
-1. **Sebelum kegiatan**, peserta membuka tautan/QR dan memilih **Isi Biodata Baru** bila belum pernah mendaftar pada kegiatan tersebut.
-2. Peserta mengisi NIK dan biodata yang diminta. NIK yang pernah digunakan dapat membantu mengisi data sebelumnya; peserta tetap perlu memeriksa dan memperbarui data yang berubah.
-3. Setelah biodata berhasil disimpan, sistem menampilkan **token kehadiran**. Peserta perlu menyimpannya.
-4. Pada waktu konfirmasi, peserta membuka tautan kegiatan, memilih **Sudah Punya Token**, lalu memasukkan token dan nomor surat undangan bila diminta.
-5. Peserta menekan **Cek Biodata**, memastikan data dan gelombang benar, kemudian menekan **Konfirmasi Kehadiran**.
-6. Jika radius lokasi aktif, izinkan akses lokasi dan lakukan konfirmasi dari area yang memenuhi radius.
+1. Peserta membuka tautan/QR dan mengisi biodata lengkap sesuai pengaturan operator. NIK yang pernah digunakan dapat membantu mengisi data sebelumnya; peserta tetap perlu memeriksa dan memperbarui data yang berubah.
+2. Jika jendela presensi belum dibuka, biodata tersimpan sebagai registrasi dan sistem memberikan token. Peserta menyimpan token tersebut.
+3. Setelah jendela presensi dibuka, peserta dapat memakai token untuk konfirmasi kehadiran atau mengisi biodata melalui formulir yang tersedia.
+4. Hanya konfirmasi yang lolos pemeriksaan jadwal dan radius yang mencatat peserta sebagai hadir. Jika radius lokasi aktif, izinkan akses lokasi dan lakukan konfirmasi dari area yang memenuhi radius.
 
 Jika kegiatan memiliki gelombang, peserta memilih gelombang sesuai undangan saat mengisi biodata. Perhatikan tanggal, jam, serta jendela presensi yang tertera.
 
 ### Jika kegiatan tidak memerlukan biodata
 
-Peserta mengisi formulir presensi langsung, termasuk nama, instansi, jabatan, nomor HP, dan tanda tangan. Jika radius lokasi diaktifkan, peserta juga harus mengizinkan akses lokasi.
+Sebelum jendela presensi dibuka—termasuk pada hari kegiatan—peserta mengisi nama, instansi, jabatan, dan nomor HP, menyatakan bersedia hadir, lalu membubuhkan tanda tangan untuk reservasi. Sistem memberikan token; reservasi belum dihitung sebagai hadir. Setelah jendela presensi dibuka, peserta dapat mengisi formulir presensi langsung seperti alur lama atau memakai token reservasi. Sistem mencatat kehadiran aktual setelah pemeriksaan jadwal dan radius.
 
 ## 6. Mengelola peserta dan token
 
 1. Pada kartu kegiatan, buka menu titik tiga lalu pilih **Peserta & Token**.
-2. Gunakan pencarian atau filter status untuk menemukan peserta. Halaman ini juga menampilkan ringkasan total registrasi, hadir, belum konfirmasi, dan dibatalkan.
+2. Gunakan pencarian atau filter status untuk menemukan reservasi. Halaman ini juga menampilkan ringkasan total reservasi, hadir, belum hadir, dan dibatalkan.
 3. Lihat token pada kolom **Token**. Sampaikan token hanya kepada peserta yang bersangkutan melalui kanal yang sesuai.
 4. Pilih **Kelola** pada baris peserta untuk mencetak biodata atau, jika diperlukan, melakukan tindakan yang tersedia.
 
@@ -161,7 +159,7 @@ Sebagian nomor identitas ditampilkan tersamarkan pada daftar untuk membantu menj
 | Token atau nomor surat tidak cocok | Cocokkan dengan data di halaman **Peserta & Token** dan formulir kegiatan. Jangan memasukkan spasi tambahan. |
 | Tombol konfirmasi belum aktif | Periksa tanggal/jam kegiatan dan jendela presensi gelombang. Konfirmasi dapat dibatasi sampai waktu yang ditentukan. |
 | Lokasi ditolak atau di luar radius | Aktifkan GPS, izinkan lokasi untuk browser, gunakan koneksi HTTPS, dan lakukan konfirmasi di area kegiatan. |
-| Biodata lama terisi | Periksa kembali seluruh isian; perbarui data bila sudah berubah sebelum mengirim. |
+| Biodata lama terisi | Periksa kembali seluruh isian; perbarui data bila sudah berubah sebelum mengirim reservasi. |
 | Data peserta salah | Jangan menghapus atau mengubah data tanpa verifikasi. Hubungi administrator bila koreksi berada di luar tindakan yang tersedia. |
 
 ### Privasi dan keamanan operasional

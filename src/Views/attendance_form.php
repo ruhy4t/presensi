@@ -17,6 +17,7 @@ function formatTanggalIndoPublic($tgl) {
 $eventMode = $isBeforeEvent ? 'before' : ($isEventDay ? 'day' : 'after');
 $needsBiodata = $needsBiodata ?? true;
 $useLegacyAttendance = !$needsBiodata;
+$canConfirmAttendance = $canConfirmAttendance ?? false;
 $confirmationOpenLabel = $confirmationOpenLabel ?? 'sekarang';
 $radiusEnabled = $radiusEnabled ?? false;
 $schoolOptions = $schoolOptions ?? [];
@@ -30,7 +31,7 @@ $requiresInvitationNumber = $invitationNumber !== '' && $invitationNumber !== '-
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Biodata Peserta - <?= htmlspecialchars($kegiatan['nama_kegiatan']) ?></title>
+    <title><?= $useLegacyAttendance ? 'Reservasi Kehadiran' : 'Reservasi dan Biodata Peserta' ?> - <?= htmlspecialchars($kegiatan['nama_kegiatan']) ?></title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
     <script src="https://cdn.jsdelivr.net/npm/signature_pad@4.0.0/dist/signature_pad.umd.min.js"></script>
@@ -44,9 +45,9 @@ $requiresInvitationNumber = $invitationNumber !== '' && $invitationNumber !== '-
 </head>
 
 <body class="min-h-screen py-8 px-4">
-    <div class="max-w-4xl mx-auto bg-white rounded-2xl shadow-xl overflow-hidden" x-data="<?= $useLegacyAttendance ? 'legacyAttendanceForm()' : 'biodataAttendanceForm()' ?>">
+    <div class="max-w-4xl mx-auto bg-white rounded-2xl shadow-xl overflow-hidden" x-data="<?= $useLegacyAttendance ? 'reservationAttendanceForm()' : 'biodataAttendanceForm()' ?>">
         <div class="bg-blue-700 px-6 md:px-8 py-6 text-white">
-            <p class="text-sm text-blue-100 font-semibold uppercase tracking-wide"><?= $useLegacyAttendance ? 'Daftar Hadir' : 'Biodata Peserta' ?></p>
+            <p class="text-sm text-blue-100 font-semibold uppercase tracking-wide"><?= $useLegacyAttendance ? 'Reservasi Kehadiran' : 'Reservasi dan Biodata Peserta' ?></p>
             <h1 class="text-2xl md:text-3xl font-bold mt-1"><?= htmlspecialchars($kegiatan['nama_kegiatan']) ?></h1>
             <p class="mt-2 text-blue-100 text-sm">
                 <i class="bi bi-calendar-event mr-1"></i>
@@ -64,43 +65,45 @@ $requiresInvitationNumber = $invitationNumber !== '' && $invitationNumber !== '-
 
         <?php if ($useLegacyAttendance): ?>
         <div x-show="!isSuccess" class="p-6 md:p-8">
-            <?php if ($eventMode === 'before'): ?>
-                <div class="mb-6 rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-800">
-                    Presensi menggunakan waktu Asia/Jakarta (UTC+7). Konfirmasi kehadiran baru dibuka mulai <?= htmlspecialchars($confirmationOpenLabel) ?> WIB.
-                </div>
-            <?php endif; ?>
-            <form @submit.prevent="submitLegacy" class="space-y-5">
+            <div class="mb-6 rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-800">
+                <?php if ($canConfirmAttendance): ?>
+                    Isi formulir dan tanda tangan untuk mencatat kehadiran aktual. Jika sudah memiliki token reservasi, Anda juga dapat mengonfirmasi melalui token.
+                <?php else: ?>
+                    Isi reservasi dan tanda tangan untuk menyatakan kesediaan hadir. Reservasi belum dihitung sebagai kehadiran; token digunakan untuk presensi pada hari kegiatan.
+                <?php endif; ?>
+            </div>
+            <form @submit.prevent="submitReservation" class="space-y-5">
                 <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($_SESSION['csrf_token']) ?>">
                 <input type="hidden" name="kegiatan_id" value="<?= (int)$kegiatan['id'] ?>">
 
                 <div>
                     <label class="block text-sm font-bold text-gray-700 mb-1">Nama Lengkap</label>
-                    <input type="text" x-model="form.nama" class="field" placeholder="Isi nama lengkap" required>
+                    <input type="text" x-model="form.nama" maxlength="200" class="field" placeholder="Isi nama lengkap" required>
                 </div>
 
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
                     <div>
                         <label class="block text-sm font-bold text-gray-700 mb-1">Instansi</label>
                         <?php if ($schoolOptions !== []): ?>
-                                <select x-model="form.instansi" class="field" required>
-                                    <option value="">Pilih sekolah</option>
-                                    <?php foreach ($schoolOptions as $school): ?>
-                                        <option value="<?= htmlspecialchars($school, ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($school, ENT_QUOTES, 'UTF-8') ?></option>
-                                    <?php endforeach; ?>
-                                </select>
-                            <?php else: ?>
-                                <input type="text" x-model="form.instansi" class="field" placeholder="Instansi" required>
-                            <?php endif; ?>
+                            <select x-model="form.instansi" class="field" required>
+                                <option value="">Pilih sekolah</option>
+                                <?php foreach ($schoolOptions as $school): ?>
+                                    <option value="<?= htmlspecialchars($school, ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($school, ENT_QUOTES, 'UTF-8') ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        <?php else: ?>
+                            <input type="text" x-model="form.instansi" maxlength="200" class="field" placeholder="Instansi" required>
+                        <?php endif; ?>
                     </div>
                     <div>
                         <label class="block text-sm font-bold text-gray-700 mb-1">Jabatan</label>
-                        <input type="text" x-model="form.jabatan" class="field" placeholder="Jabatan" required>
+                        <input type="text" x-model="form.jabatan" maxlength="150" class="field" placeholder="Jabatan" required>
                     </div>
                 </div>
 
                 <div>
                     <label class="block text-sm font-bold text-gray-700 mb-1">No. HP / WhatsApp</label>
-                    <input type="tel" x-model="form.hp" class="field" placeholder="08xxxxxxxxxx" required>
+                    <input type="tel" x-model="form.hp" maxlength="30" class="field" placeholder="08xxxxxxxxxx" required>
                 </div>
 
                 <div>
@@ -118,26 +121,84 @@ $requiresInvitationNumber = $invitationNumber !== '' && $invitationNumber !== '-
                     </div>
                 </div>
 
+                <label x-show="!isDirectAttendance()" class="flex items-start gap-3 rounded-lg border border-green-200 bg-green-50 p-4">
+                    <input type="checkbox" x-model="form.bersedia_hadir" class="mt-1 h-4 w-4 rounded text-green-600" :required="!isDirectAttendance()">
+                    <span class="text-sm font-semibold text-green-800">Saya bersedia hadir sesuai undangan dan menyatakan tanda tangan ini sebagai bukti reservasi.</span>
+                </label>
+
                 <div x-show="errorMessage" class="bg-red-100 text-red-700 p-3 rounded text-sm text-center" x-text="errorMessage"></div>
-                <div x-show="successMessage" class="bg-green-100 text-green-700 p-3 rounded text-sm text-center" x-text="successMessage"></div>
 
                 <button type="submit"
                     class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-4 rounded-xl shadow-lg shadow-blue-500/30 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
                     :disabled="loading">
-                    <span x-show="!loading">Kirim Presensi</span>
+                    <span x-show="!loading" x-text="isDirectAttendance() ? 'Kirim Konfirmasi Kehadiran' : 'Simpan Reservasi dan Ambil Token'"></span>
                     <span x-show="loading">Mengirim...</span>
                 </button>
             </form>
         </div>
+        <?php if ($eventMode !== 'before'): ?>
+            <div class="border-t border-gray-100 p-6 md:p-8">
+                <h2 class="text-lg font-bold text-gray-900">Konfirmasi Kehadiran Aktual</h2>
+                <p class="mt-1 mb-4 text-sm text-gray-600">Jika sudah melakukan reservasi sebelum kegiatan, masukkan token untuk mencatat kehadiran aktual.</p>
+                <form @submit.prevent="fetchPrefill" class="space-y-4">
+                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($_SESSION['csrf_token']) ?>">
+                    <input type="hidden" name="kegiatan_id" value="<?= (int)$kegiatan['id'] ?>">
+                    <div class="grid grid-cols-1 <?= $requiresInvitationNumber ? 'md:grid-cols-2' : '' ?> gap-4">
+                        <div>
+                            <label class="block text-sm font-bold text-gray-700 mb-1">Token Reservasi</label>
+                            <input type="text" x-model="tokenForm.token" @input="prefillData = null; prefillStatus = null" class="field uppercase" placeholder="Contoh: A1B2C3D4" required>
+                        </div>
+                        <?php if ($requiresInvitationNumber): ?>
+                            <div>
+                                <label class="block text-sm font-bold text-gray-700 mb-1">Nomor Surat Undangan</label>
+                                <input type="text" x-model="tokenForm.nomor_surat_undangan" class="field" placeholder="Nomor surat undangan" required>
+                            </div>
+                        <?php endif; ?>
+                    </div>
+                    <div x-show="errorMessage" class="bg-red-100 text-red-700 p-3 rounded text-sm text-center" x-text="errorMessage"></div>
+                    <button type="submit" class="w-full rounded-xl bg-green-600 py-4 font-bold text-white shadow-lg shadow-green-500/30 transition-all disabled:opacity-50" :disabled="loading || !canConfirmAttendance">
+                        <span x-show="!loading">Cek Reservasi</span>
+                        <span x-show="loading">Memeriksa...</span>
+                    </button>
+                </form>
+                <div x-show="prefillData" class="mt-5 rounded-xl border border-gray-200 bg-gray-50 p-5" style="display: none;">
+                    <div class="flex items-start justify-between gap-4">
+                        <div>
+                            <h3 class="font-bold text-gray-900" x-text="prefillData?.nama_lengkap"></h3>
+                            <p class="text-sm text-gray-600" x-text="prefillData?.jabatan + ' - ' + prefillData?.unit_kerja"></p>
+                            <p class="text-xs text-gray-500" x-text="prefillData?.hp"></p>
+                        </div>
+                        <span class="rounded-full px-3 py-1 text-xs font-bold"
+                            :class="prefillStatus === 'attended' ? 'bg-green-100 text-green-700' : (prefillStatus === 'cancelled' ? 'bg-red-100 text-red-700' : 'bg-blue-100 text-blue-700')"
+                            x-text="prefillStatus === 'attended' ? 'Sudah Hadir' : (prefillStatus === 'cancelled' ? 'Dibatalkan Panitia' : 'Reservasi')"></span>
+                    </div>
+                    <div x-show="eventMode === 'before'" class="mt-4 rounded-lg border border-yellow-200 bg-yellow-50 p-3 text-sm text-yellow-800">
+                        Konfirmasi hadir belum dibuka. Token ini dapat digunakan mulai <?= htmlspecialchars($confirmationOpenLabel) ?> WIB.
+                    </div>
+                    <form @submit.prevent="confirmTokenAttendance" class="mt-4 space-y-4">
+                        <label class="flex items-start gap-3 rounded-lg border border-green-200 bg-green-50 p-4">
+                            <input type="checkbox" x-model="tokenForm.confirm_hadir" class="mt-1 h-4 w-4 rounded text-green-600" required>
+                            <span class="text-sm font-semibold text-green-800">Saya menyatakan hadir pada kegiatan ini.</span>
+                        </label>
+                        <div x-show="errorMessage" class="bg-red-100 text-red-700 p-3 rounded text-sm text-center" x-text="errorMessage"></div>
+                        <button type="submit" class="w-full rounded-xl bg-green-600 py-4 font-bold text-white shadow-lg shadow-green-500/30 transition-all disabled:opacity-50"
+                            :disabled="loading || prefillStatus === 'attended' || prefillStatus === 'cancelled' || eventMode === 'before'">
+                            <span x-show="!loading">Konfirmasi Kehadiran</span>
+                            <span x-show="loading">Memeriksa...</span>
+                        </button>
+                    </form>
+                </div>
+            </div>
+        <?php endif; ?>
         <?php else: ?>
         <div x-show="!isSuccess" class="p-6 md:p-8">
             <?php if ($eventMode === 'before'): ?>
                 <div class="mb-6 rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-800">
-                    Pengisian ini adalah pra-registrasi. Setelah biodata dikirim, sistem akan memberikan token khusus. Konfirmasi kehadiran baru dibuka mulai <?= htmlspecialchars($confirmationOpenLabel) ?> WIB.
+                    Isi biodata dan tanda tangan untuk menyatakan kesediaan hadir. Sistem akan memberikan token reservasi; konfirmasi kehadiran aktual baru dibuka mulai <?= htmlspecialchars($confirmationOpenLabel) ?> WIB.
                 </div>
             <?php elseif ($eventMode === 'after'): ?>
                 <div class="mb-6 rounded-xl border border-yellow-200 bg-yellow-50 p-4 text-sm text-yellow-800">
-                    Tanggal kegiatan sudah lewat. Jika kegiatan masih dibuka oleh panitia, peserta yang sudah mengisi biodata tetap dapat konfirmasi hadir menggunakan token dan nomor surat undangan.
+                    Tanggal kegiatan sudah lewat. Jika kegiatan masih dibuka oleh panitia, peserta yang sudah melakukan reservasi dapat mencoba konfirmasi hadir menggunakan token dan nomor surat undangan.
                 </div>
             <?php endif; ?>
 
@@ -159,7 +220,7 @@ $requiresInvitationNumber = $invitationNumber !== '' && $invitationNumber !== '-
             <?php if ($eventMode !== 'before'): ?>
                 <div x-show="activeTab === 'token'">
                     <div class="mb-4 rounded-xl border border-blue-100 bg-blue-50 p-4 text-sm text-blue-800">
-                        Peserta yang sudah mengisi biodata cukup memasukkan token<?= $requiresInvitationNumber ? ' dan nomor surat undangan' : '' ?> untuk konfirmasi kehadiran. Token muncul setelah biodata berhasil disimpan dan juga dapat dilihat panitia pada menu Peserta & Token.
+                        Peserta yang sudah melakukan reservasi cukup memasukkan token<?= $requiresInvitationNumber ? ' dan nomor surat undangan' : '' ?> untuk konfirmasi kehadiran aktual. Token muncul setelah reservasi berhasil disimpan dan juga dapat dilihat panitia pada menu Peserta & Token.
                         <?php if ($requiresInvitationNumber): ?>
                             <div class="mt-2 font-semibold">Nomor surat undangan: <?= htmlspecialchars($invitationNumber) ?></div>
                         <?php endif; ?>
@@ -188,7 +249,7 @@ $requiresInvitationNumber = $invitationNumber !== '' && $invitationNumber !== '-
                         <button type="submit"
                             class="w-full md:w-auto bg-blue-600 hover:bg-blue-700 text-white font-bold px-6 py-3 rounded-xl shadow-lg shadow-blue-500/30 transition-all disabled:opacity-50"
                             :disabled="loading">
-                            <span x-show="!loading">Cek Biodata</span>
+                            <span x-show="!loading">Cek Reservasi</span>
                             <span x-show="loading">Memeriksa...</span>
                         </button>
                     </form>
@@ -197,7 +258,7 @@ $requiresInvitationNumber = $invitationNumber !== '' && $invitationNumber !== '-
                         <div class="flex items-start justify-between gap-4">
                             <div>
                                 <h2 class="text-lg font-bold text-gray-900" x-text="prefillData?.nama_lengkap"></h2>
-                                <p class="text-sm text-gray-600" x-text="prefillData?.jabatan + ' - ' + prefillData?.unit_kerja"></p>
+                                <p class="text-sm text-gray-600"                                 x-text="prefillData?.jabatan ? prefillData.jabatan + ' - ' + prefillData.unit_kerja : 'Biodata tidak diisi'"></p>
                             </div>
                             <span class="rounded-full px-3 py-1 text-xs font-bold"
                                 :class="prefillStatus === 'attended' ? 'bg-green-100 text-green-700' : (prefillStatus === 'cancelled' ? 'bg-red-100 text-red-700' : 'bg-blue-100 text-blue-700')"
@@ -206,21 +267,21 @@ $requiresInvitationNumber = $invitationNumber !== '' && $invitationNumber !== '-
 
                         <dl class="mt-4 grid grid-cols-1 md:grid-cols-2 gap-3 text-sm">
                             <div><dt class="font-semibold text-gray-500">NIP</dt><dd x-text="prefillData?.nip || '-'"></dd></div>
-                            <div><dt class="font-semibold text-gray-500">TTL</dt><dd x-text="prefillData?.tempat_lahir + ', ' + prefillData?.tanggal_lahir"></dd></div>
+                            <div><dt class="font-semibold text-gray-500">TTL</dt><dd x-text="prefillData?.tempat_lahir ? prefillData.tempat_lahir + ', ' + prefillData.tanggal_lahir : 'Biodata tidak diisi'"></dd></div>
                              <div><dt class="font-semibold text-gray-500">No. HP</dt><dd x-text="prefillData?.hp"></dd></div>
                             <div x-show="prefillGelombang"><dt class="font-semibold text-gray-500">Gelombang</dt><dd x-text="prefillGelombang"></dd></div>
                             <div x-show="prefillJadwal"><dt class="font-semibold text-gray-500">Jadwal Presensi</dt><dd x-text="prefillJadwal"></dd></div>
-                            <div class="md:col-span-2"><dt class="font-semibold text-gray-500">Alamat Unit Kerja</dt><dd x-text="prefillData?.alamat_unit_kerja"></dd></div>
-                            <div class="md:col-span-2"><dt class="font-semibold text-gray-500">Alamat Rumah</dt><dd x-text="prefillData?.alamat_rumah || '-' "></dd></div>
+                            <div class="md:col-span-2"><dt class="font-semibold text-gray-500">Alamat Unit Kerja</dt><dd x-text="prefillData?.alamat_unit_kerja || 'Biodata tidak diisi'"></dd></div>
+                            <div class="md:col-span-2"><dt class="font-semibold text-gray-500">Alamat Rumah</dt><dd x-text="prefillData?.alamat_rumah || 'Biodata tidak diisi'"></dd></div>
                         </dl>
 
                         <form @submit.prevent="confirmTokenAttendance" class="mt-5 space-y-4">
                             <div x-show="eventMode === 'before'" class="rounded-lg border border-yellow-200 bg-yellow-50 p-4 text-sm font-semibold text-yellow-800">
-                                Biodata sudah ditemukan. Konfirmasi hadir baru dibuka mulai <?= htmlspecialchars($confirmationOpenLabel) ?> WIB.
+                                Data reservasi ditemukan. Konfirmasi hadir baru dibuka mulai <?= htmlspecialchars($confirmationOpenLabel) ?> WIB.
                             </div>
                             <button type="submit"
                                 class="w-full bg-green-600 hover:bg-green-700 text-white font-bold py-4 rounded-xl shadow-lg shadow-green-500/30 transition-all disabled:opacity-50"
-                                :disabled="loading || prefillStatus === 'attended' || prefillStatus === 'cancelled' || prefillCanConfirm === false || eventMode === 'before'">
+                                :disabled="loading || prefillStatus === 'attended' || prefillStatus === 'cancelled' || prefillCanConfirm === false || eventMode === 'before' || (!hasWaves && !canConfirmAttendance)">
                                 Konfirmasi Kehadiran
                             </button>
                         </form>
@@ -327,6 +388,13 @@ $requiresInvitationNumber = $invitationNumber !== '' && $invitationNumber !== '-
                         </div>
                     </div>
 
+                    <?php if ($eventMode !== 'before'): ?>
+                        <label x-show="shouldRequestLocationForBiodata()" class="flex items-start gap-3 rounded-lg border border-green-200 bg-green-50 p-4">
+                            <input type="checkbox" x-model="form.confirm_hadir" class="mt-1 h-4 w-4 rounded text-green-600">
+                            <span class="text-sm font-semibold text-green-800">Saya menyatakan hadir pada kegiatan ini.</span>
+                        </label>
+                    <?php endif; ?>
+
                     <div>
                         <label class="block text-sm font-bold text-gray-700 mb-1">Tanda Tangan <span class="text-red-600">*</span></label>
                         <div class="border-2 border-dashed border-gray-300 rounded-lg bg-gray-50 touch-none">
@@ -341,13 +409,6 @@ $requiresInvitationNumber = $invitationNumber !== '' && $invitationNumber !== '-
                             </div>
                         </div>
                     </div>
-
-                    <?php if ($eventMode !== 'before'): ?>
-                        <label x-show="shouldRequestLocationForBiodata()" class="flex items-start gap-3 rounded-lg bg-green-50 border border-green-200 p-4">
-                            <input type="checkbox" x-model="form.confirm_hadir" class="mt-1 h-4 w-4 text-green-600 rounded">
-                            <span class="text-sm font-semibold text-green-800">Saya menyatakan hadir pada kegiatan ini.</span>
-                        </label>
-                    <?php endif; ?>
 
                     <div x-show="errorMessage" class="bg-red-100 text-red-700 p-3 rounded text-sm text-center" x-text="errorMessage"></div>
                     <div x-show="successMessage" class="bg-green-100 text-green-700 p-3 rounded text-sm text-center" x-text="successMessage"></div>
@@ -373,7 +434,7 @@ $requiresInvitationNumber = $invitationNumber !== '' && $invitationNumber !== '-
             <h2 class="text-2xl font-bold text-gray-800 mb-2">Data Tersimpan</h2>
             <p class="text-gray-600 mb-6" x-text="successMessage"></p>
             <div x-show="tokenResult" class="max-w-sm mx-auto bg-gray-900 text-white rounded-xl p-5 mb-6">
-                <p class="text-xs uppercase tracking-wide text-gray-300">Token Kehadiran</p>
+                <p class="text-xs uppercase tracking-wide text-gray-300">Token Reservasi</p>
                 <p class="text-3xl font-black tracking-[0.25em] mt-2" x-text="tokenResult"></p>
                 <p class="text-xs text-gray-300 mt-3">Simpan token ini, akan digunakan untuk konfirmasi kehadiran pada saat pelaksanaan kegiatan.</p>
                 <?php if ($requiresInvitationNumber): ?>
@@ -422,17 +483,30 @@ $requiresInvitationNumber = $invitationNumber !== '' && $invitationNumber !== '-
         }
 
         document.addEventListener('alpine:init', () => {
-            Alpine.data('legacyAttendanceForm', () => ({
+            Alpine.data('reservationAttendanceForm', () => ({
+                eventMode: '<?= $eventMode ?>',
+                isEventDay: <?= $isEventDay ? 'true' : 'false' ?>,
+                isAfterEvent: <?= $isAfterEvent ? 'true' : 'false' ?>,
+                canConfirmAttendance: <?= $canConfirmAttendance ? 'true' : 'false' ?>,
                 form: {
                     nama: '',
                     instansi: '',
                     jabatan: '',
-                    hp: ''
+                    hp: '',
+                    bersedia_hadir: false
                 },
+                tokenForm: {
+                    token: '',
+                    nomor_surat_undangan: '',
+                    confirm_hadir: false
+                },
+                prefillData: null,
+                prefillStatus: null,
                 signaturePad: null,
                 loading: false,
                 errorMessage: '',
                 successMessage: '',
+                tokenResult: '',
                 isSuccess: false,
                 penColor: 'rgb(0, 0, 0)',
 
@@ -500,9 +574,83 @@ $requiresInvitationNumber = $invitationNumber !== '' && $invitationNumber !== '-
                     return document.querySelector('[name="kegiatan_id"]').value;
                 },
 
-                async submitLegacy() {
+                isDirectAttendance() {
+                    return this.canConfirmAttendance;
+                },
+
+                async submitReservation() {
+                    const directAttendance = this.isDirectAttendance();
                     if (this.signaturePad.isEmpty()) {
                         this.errorMessage = 'Tanda tangan wajib diisi.';
+                        return;
+                    }
+                    if (!directAttendance && !this.form.bersedia_hadir) {
+                        this.errorMessage = 'Pernyataan kesediaan hadir wajib dicentang.';
+                        return;
+                    }
+
+                    this.loading = true;
+                    this.errorMessage = '';
+                    this.successMessage = '';
+                    this.tokenResult = '';
+
+                    let coords = null;
+                    if (directAttendance) {
+                        if (!this.canConfirmAttendance) {
+                            this.loading = false;
+                            this.errorMessage = 'Presensi belum dibuka. Silakan coba kembali pada waktu yang ditentukan.';
+                            return;
+                        }
+                        try {
+                            coords = await requestAttendanceLocation();
+                        } catch (error) {
+                            this.loading = false;
+                            this.errorMessage = error.message;
+                            return;
+                        }
+                    }
+
+                    const formData = new FormData();
+                    formData.append('mode', directAttendance ? 'legacy' : 'reservation');
+                    formData.append('kegiatan_id', this.kegiatanId());
+                    formData.append('csrf_token', this.csrfToken());
+                    formData.append('nama', this.form.nama);
+                    formData.append('instansi', this.form.instansi);
+                    formData.append('jabatan', this.form.jabatan);
+                    formData.append('hp', this.form.hp);
+                    if (!directAttendance) {
+                        formData.append('bersedia_hadir', '1');
+                    }
+                    formData.append('signature', this.signaturePad.toDataURL('image/png'));
+                    appendAttendanceLocation(formData, coords);
+
+                    fetch('/attendance/store', { method: 'POST', body: formData })
+                        .then(response => response.json())
+                        .then(data => {
+                            this.loading = false;
+                            if (data.status === 'success') {
+                                this.successMessage = data.message;
+                                this.tokenResult = data.token || '';
+                                this.isSuccess = true;
+                                this.signaturePad.clear();
+                                window.scrollTo(0, 0);
+                            } else {
+                                this.errorMessage = data.message;
+                            }
+                        })
+                        .catch(() => {
+                            this.loading = false;
+                            this.errorMessage = 'Terjadi kesalahan jaringan.';
+                        });
+                },
+
+                async confirmTokenAttendance() {
+                    if (!this.prefillData || this.prefillStatus === 'attended' || this.prefillStatus === 'cancelled') {
+                        this.errorMessage = 'Periksa token reservasi sebelum mengonfirmasi kehadiran.';
+                        return;
+                    }
+                    if (!this.tokenForm.confirm_hadir) {
+                        this.errorMessage = 'Pernyataan hadir wajib dicentang.';
                         return;
                     }
 
@@ -520,14 +668,12 @@ $requiresInvitationNumber = $invitationNumber !== '' && $invitationNumber !== '-
                     }
 
                     const formData = new FormData();
-                    formData.append('mode', 'legacy');
+                    formData.append('mode', 'token_confirm');
                     formData.append('kegiatan_id', this.kegiatanId());
                     formData.append('csrf_token', this.csrfToken());
-                    formData.append('nama', this.form.nama);
-                    formData.append('instansi', this.form.instansi);
-                    formData.append('jabatan', this.form.jabatan);
-                    formData.append('hp', this.form.hp);
-                    formData.append('signature', this.signaturePad.toDataURL('image/png'));
+                    formData.append('token', this.tokenForm.token);
+                    formData.append('nomor_surat_undangan', this.tokenForm.nomor_surat_undangan);
+                    formData.append('confirm_hadir', '1');
                     appendAttendanceLocation(formData, coords);
 
                     fetch('/attendance/store', { method: 'POST', body: formData })
@@ -535,10 +681,41 @@ $requiresInvitationNumber = $invitationNumber !== '' && $invitationNumber !== '-
                         .then(data => {
                             this.loading = false;
                             if (data.status === 'success') {
-                                this.successMessage = 'Data presensi Anda sudah berhasil dikirim dan tersimpan di sistem.';
+                                this.successMessage = data.message;
+                                this.tokenResult = '';
                                 this.isSuccess = true;
-                                this.signaturePad.clear();
                                 window.scrollTo(0, 0);
+                            } else {
+                                this.errorMessage = data.message;
+                            }
+                        })
+                        .catch(() => {
+                            this.loading = false;
+                            this.errorMessage = 'Terjadi kesalahan jaringan.';
+                        });
+                },
+
+                fetchPrefill() {
+                    this.loading = true;
+                    this.errorMessage = '';
+                    this.successMessage = '';
+                    this.prefillData = null;
+                    this.prefillStatus = null;
+
+                    const formData = new FormData();
+                    formData.append('kegiatan_id', this.kegiatanId());
+                    formData.append('csrf_token', this.csrfToken());
+                    formData.append('token', this.tokenForm.token);
+                    formData.append('nomor_surat_undangan', this.tokenForm.nomor_surat_undangan);
+
+                    fetch('/attendance/prefill', { method: 'POST', body: formData })
+                        .then(response => response.json())
+                        .then(data => {
+                            this.loading = false;
+                            if (data.status === 'success') {
+                                this.prefillData = data.participant;
+                                this.prefillStatus = data.registration_status;
+                                this.successMessage = data.message;
                             } else {
                                 this.errorMessage = data.message;
                             }
@@ -553,12 +730,20 @@ $requiresInvitationNumber = $invitationNumber !== '' && $invitationNumber !== '-
                     this.isSuccess = false;
                     this.successMessage = '';
                     this.errorMessage = '';
+                    this.tokenResult = '';
+                    this.tokenForm.confirm_hadir = false;
+                    this.prefillData = null;
+                    this.prefillStatus = null;
                     window.scrollTo(0, 0);
                 }
             }));
 
             Alpine.data('biodataAttendanceForm', () => ({
                 eventMode: '<?= $eventMode ?>',
+                isEventDay: <?= $isEventDay ? 'true' : 'false' ?>,
+                isAfterEvent: <?= $isAfterEvent ? 'true' : 'false' ?>,
+                canConfirmAttendance: <?= $canConfirmAttendance ? 'true' : 'false' ?>,
+                hasWaves: <?= (int) ($kegiatan['gelombang_enabled'] ?? 0) === 1 ? 'true' : 'false' ?>,
                 activeTab: '<?= $eventMode === 'before' ? 'biodata' : 'token' ?>',
                 form: {
                     nama_lengkap: '',
@@ -575,7 +760,7 @@ $requiresInvitationNumber = $invitationNumber !== '' && $invitationNumber !== '-
                     hp: '',
                     email: '',
                     gelombang_id: '',
-                    confirm_hadir: <?= $eventMode === 'before' ? 'false' : 'false' ?>
+                    confirm_hadir: false
                 },
                 tokenForm: {
                     token: '',
@@ -718,7 +903,6 @@ $requiresInvitationNumber = $invitationNumber !== '' && $invitationNumber !== '-
                         this.errorMessage = 'Tanda tangan wajib diisi.';
                         return;
                     }
-
                     if (this.shouldRequestLocationForBiodata() && !this.form.confirm_hadir) {
                         this.errorMessage = 'Konfirmasi kehadiran wajib dicentang.';
                         return;
