@@ -307,8 +307,10 @@ SET @link_legacy_attendance_sql := IF(
      INNER JOIN participant_registrations registration
         ON registration.kegiatan_id = legacy_attendance.kegiatan_id
        AND registration.participant_id IS NULL
-       AND TRIM(registration.reservation_name) = TRIM(legacy_attendance.nama)
-       AND TRIM(registration.reservation_hp) = TRIM(legacy_attendance.hp)
+       AND CONVERT(TRIM(registration.reservation_name) USING utf8mb4)
+           = CONVERT(TRIM(legacy_attendance.nama) USING utf8mb4)
+       AND CONVERT(TRIM(registration.reservation_hp) USING utf8mb4)
+           = CONVERT(TRIM(legacy_attendance.hp) USING utf8mb4)
      SET legacy_attendance.registration_id = registration.id
      WHERE legacy_attendance.registration_id IS NULL
        AND legacy_attendance.record_status = ''active''',
