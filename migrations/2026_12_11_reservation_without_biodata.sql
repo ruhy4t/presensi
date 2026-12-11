@@ -157,11 +157,16 @@ END
 WHERE reservation_closes_at IS NULL
   AND perlu_reservasi = 'Ya';
 
-CREATE TABLE IF NOT EXISTS reservation_deduplication (
-    reservation_key CHAR(64) NOT NULL,
+DROP TABLE IF EXISTS reservation_deduplication;
+
+CREATE TABLE reservation_deduplication (
+    kegiatan_id INT NOT NULL,
+    reservation_name VARCHAR(200) NOT NULL,
+    reservation_hp VARCHAR(30) NOT NULL,
     keep_id BIGINT UNSIGNED NOT NULL,
-    PRIMARY KEY (reservation_key)
-) ENGINE=InnoDB;
+    PRIMARY KEY (kegiatan_id, reservation_name, reservation_hp),
+    KEY idx_dedup_keep_id (keep_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 TRUNCATE TABLE reservation_deduplication;
 
@@ -176,9 +181,11 @@ CREATE TABLE IF NOT EXISTS participant_registration_token_aliases (
     KEY idx_registration_token_alias_registration (registration_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-INSERT INTO reservation_deduplication (reservation_key, keep_id)
+INSERT INTO reservation_deduplication (kegiatan_id, reservation_name, reservation_hp, keep_id)
 SELECT
-    SHA2(CONCAT_WS(CHAR(31), CAST(kegiatan_id AS CHAR), reservation_name, reservation_hp), 256),
+    kegiatan_id,
+    reservation_name,
+    reservation_hp,
     MIN(id)
 FROM participant_registrations
 WHERE participant_id IS NULL
@@ -193,12 +200,9 @@ SELECT duplicate_registration.kegiatan_id,
        duplicate_registration.token_code
 FROM participant_registrations duplicate_registration
 INNER JOIN reservation_deduplication dedup
-    ON dedup.reservation_key = SHA2(
-        CONCAT_WS(CHAR(31), CAST(duplicate_registration.kegiatan_id AS CHAR),
-                  duplicate_registration.reservation_name,
-                  duplicate_registration.reservation_hp),
-        256
-    )
+    ON dedup.kegiatan_id = duplicate_registration.kegiatan_id
+   AND dedup.reservation_name = duplicate_registration.reservation_name
+   AND dedup.reservation_hp = duplicate_registration.reservation_hp
 WHERE duplicate_registration.id <> dedup.keep_id
 ON DUPLICATE KEY UPDATE registration_id = VALUES(registration_id);
 
@@ -206,7 +210,9 @@ UPDATE participant_registrations kept
 INNER JOIN reservation_deduplication dedup ON dedup.keep_id = kept.id
 INNER JOIN (
     SELECT
-        SHA2(CONCAT_WS(CHAR(31), CAST(kegiatan_id AS CHAR), reservation_name, reservation_hp), 256) AS reservation_key,
+        kegiatan_id,
+        reservation_name,
+        reservation_hp,
         MAX(status = 'attended') AS has_attendance,
         MAX(status = 'cancelled') AS has_cancellation,
         MAX(attendance_confirmed_at) AS attendance_confirmed_at,
@@ -216,7 +222,10 @@ INNER JOIN (
       AND reservation_name IS NOT NULL
       AND reservation_hp IS NOT NULL
     GROUP BY kegiatan_id, reservation_name, reservation_hp
-) duplicate_summary ON duplicate_summary.reservation_key = dedup.reservation_key
+) duplicate_summary
+    ON duplicate_summary.kegiatan_id = dedup.kegiatan_id
+   AND duplicate_summary.reservation_name = dedup.reservation_name
+   AND duplicate_summary.reservation_hp = dedup.reservation_hp
 SET kept.status = CASE
         WHEN duplicate_summary.has_attendance = 1 THEN 'attended'
         WHEN duplicate_summary.has_cancellation = 1 THEN 'cancelled'
@@ -241,12 +250,9 @@ SET @remap_attendance_sql := IF(
      INNER JOIN participant_registrations duplicate_registration
         ON duplicate_registration.id = attendance.registration_id
      INNER JOIN reservation_deduplication dedup
-        ON dedup.reservation_key = SHA2(
-            CONCAT_WS(CHAR(31), CAST(duplicate_registration.kegiatan_id AS CHAR),
-                      duplicate_registration.reservation_name,
-                      duplicate_registration.reservation_hp),
-            256
-        )
+        ON dedup.kegiatan_id = duplicate_registration.kegiatan_id
+       AND dedup.reservation_name = duplicate_registration.reservation_name
+       AND dedup.reservation_hp = duplicate_registration.reservation_hp
      SET attendance.registration_id = dedup.keep_id
      WHERE duplicate_registration.id <> dedup.keep_id',
     'SELECT 1'
@@ -267,12 +273,9 @@ SET @remap_adjustment_sql := IF(
      INNER JOIN participant_registrations duplicate_registration
         ON duplicate_registration.id = adjustment.registration_id
      INNER JOIN reservation_deduplication dedup
-        ON dedup.reservation_key = SHA2(
-            CONCAT_WS(CHAR(31), CAST(duplicate_registration.kegiatan_id AS CHAR),
-                      duplicate_registration.reservation_name,
-                      duplicate_registration.reservation_hp),
-            256
-        )
+        ON dedup.kegiatan_id = duplicate_registration.kegiatan_id
+       AND dedup.reservation_name = duplicate_registration.reservation_name
+       AND dedup.reservation_hp = duplicate_registration.reservation_hp
      SET adjustment.registration_id = dedup.keep_id
      WHERE duplicate_registration.id <> dedup.keep_id',
     'SELECT 1'
@@ -284,12 +287,9 @@ DEALLOCATE PREPARE remap_adjustment_stmt;
 DELETE duplicate_registration
 FROM participant_registrations duplicate_registration
 INNER JOIN reservation_deduplication dedup
-    ON dedup.reservation_key = SHA2(
-        CONCAT_WS(CHAR(31), CAST(duplicate_registration.kegiatan_id AS CHAR),
-                  duplicate_registration.reservation_name,
-                  duplicate_registration.reservation_hp),
-        256
-    )
+    ON dedup.kegiatan_id = duplicate_registration.kegiatan_id
+   AND dedup.reservation_name = duplicate_registration.reservation_name
+   AND dedup.reservation_hp = duplicate_registration.reservation_hp
 WHERE duplicate_registration.id <> dedup.keep_id;
 
 DROP TABLE IF EXISTS reservation_deduplication;
