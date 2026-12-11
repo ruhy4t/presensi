@@ -203,11 +203,23 @@ function registrationPageUrl($page, $kegiatanId, array $filters = []) {
                                     <?php endif; ?>
                                 </td>
                                 <td class="sticky right-0 z-10 bg-white px-4 py-3 text-center shadow-[-8px_0_12px_-12px_rgba(15,23,42,0.45)]">
-                                    <details class="relative text-left">
-                                        <summary class="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-gray-100 px-3 py-2 text-xs font-bold text-gray-700 hover:bg-gray-200">
+                                    <div x-data="{ actionOpen: false }" class="text-left">
+                                        <button type="button" @click="actionOpen = true"
+                                            class="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-gray-100 px-3 py-2 text-xs font-bold text-gray-700 hover:bg-gray-200">
                                             Kelola <i class="bi bi-chevron-down"></i>
-                                        </summary>
-                                        <div class="absolute right-0 top-full z-30 mt-2 w-80 space-y-3 rounded-xl border border-gray-200 bg-white p-4 shadow-xl">
+                                        </button>
+                                        <div x-show="actionOpen" x-cloak
+                                            class="fixed inset-0 z-40 bg-gray-900/30"
+                                            @click.self="actionOpen = false"></div>
+                                        <div x-show="actionOpen" x-cloak
+                                            class="fixed right-4 top-20 z-50 max-h-[calc(100vh-6rem)] w-[min(22rem,calc(100vw-2rem))] overflow-y-auto space-y-3 rounded-xl border border-gray-200 bg-white p-4 shadow-2xl">
+                                            <div class="flex items-center justify-between border-b pb-3">
+                                                <h2 class="font-bold text-gray-900">Kelola Peserta</h2>
+                                                <button type="button" @click="actionOpen = false"
+                                                    class="rounded-lg p-2 text-gray-500 hover:bg-gray-100" aria-label="Tutup panel aksi">
+                                                    <i class="bi bi-x-lg"></i>
+                                                </button>
+                                            </div>
                                             <?php if ($row['participant_id'] !== null): ?>
                                                 <a href="/biodata/print?id=<?= (int)$row['id'] ?>" target="_blank"
                                                    class="flex items-center gap-2 rounded-lg bg-gray-50 px-3 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-100">
@@ -280,7 +292,7 @@ function registrationPageUrl($page, $kegiatanId, array $filters = []) {
                                                 </form>
                                             <?php endif; ?>
                                         </div>
-                                    </details>
+                                    </div>
                                 </td>
                             </tr>
                         <?php endforeach; ?>

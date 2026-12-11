@@ -348,6 +348,17 @@ test('authenticated accounts have scoped participant history', function (): void
     assertContainsText("\$activeMenu = 'participants'", $view);
 });
 
+test('participant actions use a fixed panel that is not clipped by the table', function (): void {
+    $view = file_get_contents(dirname(__DIR__) . '/src/Views/registrations.php');
+    if ($view === false) {
+        throw new RuntimeException('Registration view cannot be read.');
+    }
+    assertContainsText('x-data="{ actionOpen: false }"', $view);
+    assertContainsText('class="fixed inset-0 z-40 bg-gray-900/30"', $view);
+    assertContainsText('class="fixed right-4 top-20 z-50', $view);
+    assertContainsText('max-h-[calc(100vh-6rem)]', $view);
+});
+
 test('shared sidebar is used by all authenticated menus', function (): void {
     foreach (['dashboard.php', 'users.php', 'reports.php', 'participants.php'] as $viewName) {
         $view = file_get_contents(dirname(__DIR__) . '/src/Views/' . $viewName);
