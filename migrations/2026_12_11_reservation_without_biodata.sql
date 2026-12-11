@@ -157,11 +157,11 @@ END
 WHERE reservation_closes_at IS NULL
   AND perlu_reservasi = 'Ya';
 
-CREATE TEMPORARY TABLE IF NOT EXISTS reservation_deduplication (
+CREATE TABLE IF NOT EXISTS reservation_deduplication (
     reservation_key CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
     keep_id BIGINT UNSIGNED NOT NULL,
     PRIMARY KEY (reservation_key)
-) ENGINE=MEMORY;
+) ENGINE=InnoDB;
 
 TRUNCATE TABLE reservation_deduplication;
 
@@ -292,7 +292,7 @@ INNER JOIN reservation_deduplication dedup
     )
 WHERE duplicate_registration.id <> dedup.keep_id;
 
-DROP TEMPORARY TABLE IF EXISTS reservation_deduplication;
+DROP TABLE IF EXISTS reservation_deduplication;
 
 SET @attendance_registration_column_exists := (
     SELECT COUNT(*)
