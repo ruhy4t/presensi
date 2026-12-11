@@ -42,6 +42,7 @@ $kegiatanListJson = array_map(function($keg) use ($user, $pdo) {
         'jenis_kegiatan' => htmlspecialchars($keg['jenis_kegiatan'] ?? 'Daring'),
         'nomor_surat_undangan' => htmlspecialchars($keg['nomor_surat_undangan'] ?? ''),
         'perlu_biodata' => htmlspecialchars($keg['perlu_biodata'] ?? 'Ya'),
+        'perlu_reservasi' => htmlspecialchars($keg['perlu_reservasi'] ?? 'Ya'),
         'status' => $keg['status'],
         'tanggal_pelaksanaan' => $keg['tanggal_pelaksanaan'] ?? '',
         'tanggal_selesai' => $keg['tanggal_selesai'] ?? '',
@@ -51,6 +52,9 @@ $kegiatanListJson = array_map(function($keg) use ($user, $pdo) {
                 ? ' s.d. ' . formatTanggalIndo($keg['tanggal_selesai'])
                 : ''),
         'waktu_pelaksanaan' => htmlspecialchars($keg['waktu_pelaksanaan'] ?? '-'),
+        'reservation_closes_at' => !empty($keg['reservation_closes_at'])
+            ? str_replace(' ', 'T', substr((string) $keg['reservation_closes_at'], 0, 16))
+            : '',
         'tempat_pelaksanaan' => htmlspecialchars($keg['tempat_pelaksanaan'] ?? ''),
         'radius_enabled' => (int) ($keg['radius_enabled'] ?? 0),
         'latitude' => $keg['latitude'] ?? '',
@@ -252,7 +256,12 @@ $kegiatanListJson = array_map(function($keg) use ($user, $pdo) {
                                         <span
                                             class="px-2.5 py-0.5 rounded-full text-xs font-medium"
                                             :class="kegiatan.perlu_biodata === 'Ya' ? 'bg-purple-100 text-purple-800' : 'bg-gray-100 text-gray-700'"
-                                            x-text="kegiatan.perlu_biodata === 'Ya' ? 'Biodata wajib' : 'Reservasi tanpa biodata'">
+                                            x-text="kegiatan.perlu_biodata === 'Ya' ? 'Biodata wajib' : 'Tanpa biodata'">
+                                        </span>
+                                        <span
+                                            class="px-2.5 py-0.5 rounded-full text-xs font-medium"
+                                            :class="kegiatan.perlu_reservasi === 'Ya' ? 'bg-blue-100 text-blue-800' : 'bg-orange-100 text-orange-800'"
+                                            x-text="kegiatan.perlu_reservasi === 'Ya' ? 'Reservasi wajib' : 'Tanpa reservasi'">
                                         </span>
                                     </div>
                                     <div class="dropdown relative" x-data="{ open: false }">
@@ -295,7 +304,7 @@ $kegiatanListJson = array_map(function($keg) use ($user, $pdo) {
                                                 class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100"><i class="bi bi-filetype-xls mr-2"></i>Export XLS</a>
                                             <div class="border-t border-gray-100 my-1"></div>
                                             
-                                            <form action="/dashboard" method="POST" class="w-full m-0" @submit.prevent="if(kegiatan.attendance_count > 0) { alert('Kegiatan tidak bisa dihapus karena sudah memiliki peserta.'); } else if(confirm('Yakin ingin menghapus?')) { $el.submit(); }">
+                                            <form action="/dashboard" method="POST" class="w-full m-0" @submit.prevent="if(kegiatan.registration_count > 0 || kegiatan.attendance_count > 0) { alert('Kegiatan tidak bisa dihapus karena sudah memiliki peserta.'); } else if(confirm('Yakin ingin menghapus?')) { $el.submit(); }">
                                                 <input type="hidden" name="action" value="update_status">
                                                 <input type="hidden" name="csrf_token" value="<?= $_SESSION['csrf_token'] ?>">
                                                 <input type="hidden" name="kegiatan_id" :value="kegiatan.id">
@@ -315,8 +324,8 @@ $kegiatanListJson = array_map(function($keg) use ($user, $pdo) {
                                     <p><i class="bi bi-clock mr-2"></i>
                                         <span x-text="kegiatan.waktu_pelaksanaan"></span>
                                     </p>
-                                    <p><i class="bi bi-people-fill mr-2"></i>
-                                        <span x-text="kegiatan.attendance_count + ' Peserta'"></span>
+                                    <p><i class="bi bi-person-vcard-fill mr-2"></i>
+                                        <span x-text="kegiatan.registration_count + ' Peserta Terdaftar'"></span>
                                     </p>
                                     <template x-if="kegiatan.catatan">
                                         <p class="flex items-start gap-2 rounded-lg bg-amber-50 px-3 py-2 text-amber-900">
@@ -326,7 +335,7 @@ $kegiatanListJson = array_map(function($keg) use ($user, $pdo) {
                                     </template>
                                     <div class="grid grid-cols-3 gap-2 pt-2">
                                         <div class="rounded-lg bg-blue-50 px-2 py-2 text-center">
-                                            <p class="text-[11px] font-semibold text-blue-700">Registrasi</p>
+                                            <p class="text-[11px] font-semibold text-blue-700">Reservasi / Registrasi</p>
                                             <p class="text-base font-bold text-blue-900" x-text="kegiatan.registration_count"></p>
                                         </div>
                                         <div class="rounded-lg bg-green-50 px-2 py-2 text-center">
@@ -434,7 +443,7 @@ $kegiatanListJson = array_map(function($keg) use ($user, $pdo) {
 
                 <div
                     class="inline-block align-bottom bg-white rounded-lg text-left overflow-hidden shadow-xl transform transition-all sm:my-8 sm:align-middle sm:max-w-2xl lg:max-w-3xl w-full">
-                    <form action="/dashboard" method="POST">
+                    <form action="/dashboard" method="POST" x-data="{ reservationDeadline: '', perluReservasi: 'Ya' }">
                         <input type="hidden" name="action" value="add_kegiatan">
                         <input type="hidden" name="csrf_token" value="<?= $_SESSION['csrf_token'] ?>">
 
@@ -463,6 +472,14 @@ $kegiatanListJson = array_map(function($keg) use ($user, $pdo) {
                                         <option value="Tidak">Tidak — data dasar reservasi</option>
                                     </select>
                                 </div>
+                                <div>
+                                    <label class="block text-gray-700 text-sm font-bold mb-2">Perlu Reservasi *</label>
+                                    <select name="perlu_reservasi" x-model="perluReservasi"
+                                        class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:ring focus:border-blue-500">
+                                        <option value="Ya">Ya — peserta reservasi terlebih dahulu</option>
+                                        <option value="Tidak">Tidak — langsung isi kehadiran</option>
+                                    </select>
+                                </div>
                                 <div x-data="{ perlu: 'Ya' }" @perlu-biodata-add.window="perlu = $event.detail" class="md:col-span-2">
                                     <label class="block text-gray-700 text-sm font-bold mb-2">Nomor Surat Undangan</label>
                                     <input type="text" name="nomor_surat_undangan" :required="perlu === 'Ya'"
@@ -473,7 +490,7 @@ $kegiatanListJson = array_map(function($keg) use ($user, $pdo) {
                             <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
                                 <div>
                                     <label class="block text-gray-700 text-sm font-bold mb-2">Tanggal Mulai</label>
-                                    <input type="date" name="tanggal_pelaksanaan" id="add-tanggal-mulai" class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:ring focus:border-blue-500">
+                                    <input type="date" name="tanggal_pelaksanaan" id="add-tanggal-mulai" @change="reservationDeadline = defaultReservationDeadline($el.value, document.getElementById('add-waktu-pelaksanaan')?.value)" class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:ring focus:border-blue-500">
                                 </div>
                                 <div>
                                     <label class="block text-gray-700 text-sm font-bold mb-2">Tanggal Selesai <span class="font-normal text-gray-400">(opsional)</span></label>
@@ -481,8 +498,14 @@ $kegiatanListJson = array_map(function($keg) use ($user, $pdo) {
                                 </div>
                                 <div>
                                     <label class="block text-gray-700 text-sm font-bold mb-2">Jam Pelaksanaan</label>
-                                    <input type="text" name="waktu_pelaksanaan" class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:ring focus:border-blue-500" placeholder="08:00 s.d Selesai">
+                                    <input type="text" name="waktu_pelaksanaan" id="add-waktu-pelaksanaan" @change="reservationDeadline = defaultReservationDeadline(document.getElementById('add-tanggal-mulai')?.value, $el.value)" class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:ring focus:border-blue-500" placeholder="08:00 s.d Selesai">
                                 </div>
+                            </div>
+                            <div class="mb-4" x-show="perluReservasi === 'Ya'">
+                                <label class="block text-gray-700 text-sm font-bold mb-2">Batas Akhir Reservasi *</label>
+                                <input type="datetime-local" name="reservation_closes_at" x-model="reservationDeadline" :required="perluReservasi === 'Ya'"
+                                    class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:ring focus:border-blue-500">
+                                <p class="mt-1 text-xs text-gray-500">Default otomatis 90 menit sebelum kegiatan. Admin dapat mengubahnya selama belum melewati jam mulai kegiatan.</p>
                             </div>
                             <div class="mb-4">
                                 <label class="block text-gray-700 text-sm font-bold mb-2">Tempat Pelaksanaan</label>
@@ -655,6 +678,14 @@ $kegiatanListJson = array_map(function($keg) use ($user, $pdo) {
                                         <option value="Tidak">Tidak — data dasar reservasi</option>
                                     </select>
                                 </div>
+                                <div>
+                                    <label class="block text-gray-700 text-sm font-bold mb-2">Perlu Reservasi *</label>
+                                    <select name="perlu_reservasi" x-model="editData.perlu_reservasi"
+                                        class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:ring focus:border-blue-500">
+                                        <option value="Ya">Ya — peserta reservasi terlebih dahulu</option>
+                                        <option value="Tidak">Tidak — langsung isi kehadiran</option>
+                                    </select>
+                                </div>
                                 <div class="md:col-span-2">
                                     <label class="block text-gray-700 text-sm font-bold mb-2">Nomor Surat Undangan</label>
                                     <input type="text" name="nomor_surat_undangan" x-model="editData.nomor_surat_undangan" :required="editData.perlu_biodata === 'Ya'"
@@ -664,7 +695,7 @@ $kegiatanListJson = array_map(function($keg) use ($user, $pdo) {
                             <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
                                 <div>
                                     <label class="block text-gray-700 text-sm font-bold mb-2">Tanggal Mulai</label>
-                                    <input type="date" name="tanggal_pelaksanaan" x-model="editData.tanggal_pelaksanaan" class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:ring focus:border-blue-500">
+                                    <input type="date" name="tanggal_pelaksanaan" x-model="editData.tanggal_pelaksanaan" @change="editData.reservation_closes_at = defaultReservationDeadline($el.value, editData.waktu_pelaksanaan)" class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:ring focus:border-blue-500">
                                 </div>
                                 <div>
                                     <label class="block text-gray-700 text-sm font-bold mb-2">Tanggal Selesai <span class="font-normal text-gray-400">(opsional)</span></label>
@@ -672,8 +703,14 @@ $kegiatanListJson = array_map(function($keg) use ($user, $pdo) {
                                 </div>
                                 <div>
                                     <label class="block text-gray-700 text-sm font-bold mb-2">Jam Pelaksanaan</label>
-                                    <input type="text" name="waktu_pelaksanaan" x-model="editData.waktu_pelaksanaan" class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:ring focus:border-blue-500">
+                                    <input type="text" name="waktu_pelaksanaan" x-model="editData.waktu_pelaksanaan" @change="editData.reservation_closes_at = defaultReservationDeadline(editData.tanggal_pelaksanaan, $el.value)" class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:ring focus:border-blue-500">
                                 </div>
+                            </div>
+                            <div class="mb-4" x-show="editData.perlu_reservasi === 'Ya'">
+                                <label class="block text-gray-700 text-sm font-bold mb-2">Batas Akhir Reservasi *</label>
+                                <input type="datetime-local" name="reservation_closes_at" x-model="editData.reservation_closes_at" :required="editData.perlu_reservasi === 'Ya'"
+                                    class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:ring focus:border-blue-500">
+                                <p class="mt-1 text-xs text-gray-500">Reservasi ditutup pada waktu ini dan tidak boleh setelah jam mulai kegiatan.</p>
                             </div>
                             <div class="mb-4">
                                 <label class="block text-gray-700 text-sm font-bold mb-2">Tempat Pelaksanaan</label>
@@ -805,6 +842,18 @@ $kegiatanListJson = array_map(function($keg) use ($user, $pdo) {
 
     </div>
 
+    <script>
+    function defaultReservationDeadline(date, time) {
+        if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(date || '')) return '';
+        const match = String(time || '').match(/\\b([01]?\\d|2[0-3])[:.]([0-5]\\d)\\b/);
+        const hours = match ? Number(match[1]) : 0;
+        const minutes = match ? Number(match[2]) : 0;
+        const [year, month, day] = date.split('-').map(Number);
+        const deadline = new Date(Date.UTC(year, month - 1, day, hours, minutes - 90));
+        const pad = value => String(value).padStart(2, '0');
+        return `${deadline.getUTCFullYear()}-${pad(deadline.getUTCMonth() + 1)}-${pad(deadline.getUTCDate())}T${pad(deadline.getUTCHours())}:${pad(deadline.getUTCMinutes())}`;
+    }
+    </script>
 </body>
 
 </html>

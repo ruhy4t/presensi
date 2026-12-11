@@ -109,7 +109,7 @@ class AuthController
             $stmt = $pdo->prepare("INSERT INTO audit_logs (user_id, action, details, ip_address) VALUES (?, ?, ?, ?)");
             $stmt->execute([$userId, $action, $details, $ip]);
         } catch (Exception $e) {
-            // Silently fail logging to not disrupt flow
+            error_log($e->getMessage());
         }
     }
 }

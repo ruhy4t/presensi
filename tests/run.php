@@ -181,11 +181,11 @@ test('reservations collect willingness, signature, and token without recording a
     if (str_contains($reservationMethod, 'confirmAttendance(') || str_contains($reservationMethod, 'INSERT INTO attendances')) {
         throw new RuntimeException('A reservation must not create an attendance record.');
     }
-    assertContainsText('$canConfirmNow = $this->canParticipantConfirmNow($kegiatan, $gelombangId)', $biodataMethod);
-    assertContainsText('if ($canConfirmNow)', $biodataMethod);
-    assertContainsText("if (\$timing['can_confirm_attendance'])", $reservationMethod);
-    assertContainsText("if (!\$timing['can_confirm_attendance'])", $controller);
-    assertContainsText('return this.canConfirmAttendance;', $view);
+    assertContainsText('$canDirectNow = $this->canParticipantDirectConfirmNow($kegiatan, $gelombangId)', $biodataMethod);
+    assertContainsText('if ($lockedCanDirectNow)', $biodataMethod);
+    assertContainsText("if (!\$timing['can_reserve'])", $reservationMethod);
+    assertContainsText("if (!\$timing['can_direct_attendance'])", $controller);
+    assertContainsText('return this.canDirectAttendance;', $view);
     if (str_contains($biodataMethod, "if (\$timing['is_event_day']")) {
         throw new RuntimeException('The existing biodata attendance flow must remain schedule-based.');
     }
@@ -199,6 +199,133 @@ test('reservations collect willingness, signature, and token without recording a
     if (str_contains($legacyMethod, 'confirm_hadir')) {
         throw new RuntimeException('The existing direct attendance flow must not gain a confirmation requirement.');
     }
+});
+
+test('reservation and direct attendance open together at 90 minutes', function (): void {
+    require_once dirname(__DIR__) . '/src/Controllers/AttendanceController.php';
+    $controller = new AttendanceController();
+    $method = new ReflectionMethod(AttendanceController::class, 'getEventTiming');
+    $event = [
+        'tanggal_pelaksanaan' => '2026-12-12',
+        'tanggal_selesai' => null,
+        'waktu_pelaksanaan' => '10:00',
+        'status' => 'Aktif',
+        'status_manual' => 0,
+    ];
+
+    $beforeReservation = $method->invoke($controller, $event, new DateTimeImmutable('2026-12-12 08:19:59', new DateTimeZone('Asia/Jakarta')));
+    assertSameValue(true, $beforeReservation['can_reserve']);
+    assertSameValue(false, $beforeReservation['can_confirm_attendance']);
+    assertSameValue(false, $beforeReservation['can_direct_attendance']);
+
+    $attendanceWindow = $method->invoke($controller, $event, new DateTimeImmutable('2026-12-12 08:30:00', new DateTimeZone('Asia/Jakarta')));
+    assertSameValue(false, $attendanceWindow['can_reserve']);
+    assertSameValue(true, $attendanceWindow['can_confirm_attendance']);
+    assertSameValue(true, $attendanceWindow['can_direct_attendance']);
+});
+
+test('reservation can be disabled independently from biodata', function (): void {
+    require_once dirname(__DIR__) . '/src/Controllers/AttendanceController.php';
+    $controller = new AttendanceController();
+    $method = new ReflectionMethod(AttendanceController::class, 'getEventTiming');
+    $event = [
+        'tanggal_pelaksanaan' => '2026-12-12',
+        'tanggal_selesai' => null,
+        'waktu_pelaksanaan' => '10:00',
+        'perlu_reservasi' => 'Tidak',
+        'status' => 'Aktif',
+        'status_manual' => 0,
+    ];
+
+    $beforeAttendance = $method->invoke($controller, $event, new DateTimeImmutable('2026-12-12 08:29:59', new DateTimeZone('Asia/Jakarta')));
+    assertSameValue(false, $beforeAttendance['can_reserve']);
+    assertSameValue(false, $beforeAttendance['can_confirm_attendance']);
+    assertSameValue(false, $beforeAttendance['can_direct_attendance']);
+
+    $attendanceWindow = $method->invoke($controller, $event, new DateTimeImmutable('2026-12-12 08:30:00', new DateTimeZone('Asia/Jakarta')));
+    assertSameValue(true, $attendanceWindow['can_confirm_attendance']);
+    assertSameValue(true, $attendanceWindow['can_direct_attendance']);
+});
+
+test('direct attendance remains available when reservation is required', function (): void {
+    $controller = file_get_contents(dirname(__DIR__) . '/src/Controllers/AttendanceController.php');
+    $migration = file_get_contents(dirname(__DIR__) . '/migrations/2026_12_11_reservation_without_biodata.sql');
+    if ($controller === false || $migration === false) {
+        throw new RuntimeException('Attendance security files cannot be read.');
+    }
+
+    assertContainsText('if (!$canDirectNow && !$timing[\'can_reserve\'])', $controller);
+    assertContainsText('if (!$timing[\'can_direct_attendance\'])', $controller);
+    assertContainsText("SELECT * FROM kegiatan WHERE id = ? LIMIT 1 FOR UPDATE", $controller);
+    assertContainsText("([01]?[0-9]|2[0-3]):[0-5][0-9]", $migration);
+});
+
+test('admin reservation setting and deadline are persisted and required only when enabled', function (): void {
+    $dashboard = file_get_contents(dirname(__DIR__) . '/src/Views/dashboard.php');
+    $controller = file_get_contents(dirname(__DIR__) . '/src/Controllers/KegiatanController.php');
+    $migration = file_get_contents(dirname(__DIR__) . '/migrations/2026_12_11_reservation_without_biodata.sql');
+    if ($dashboard === false || $controller === false || $migration === false) {
+        throw new RuntimeException('Reservation settings files cannot be read.');
+    }
+
+    assertContainsText('name="perlu_reservasi"', $dashboard);
+    assertContainsText('Batas Akhir Reservasi *', $dashboard);
+    assertContainsText('perlu_reservasi', $controller);
+    assertContainsText("ENUM(''Ya'',''Tidak'') NOT NULL DEFAULT ''Ya''", $migration);
+    assertContainsText('reservation_closes_at', $migration);
+
+    assertContainsText('Batas akhir reservasi wajib diisi', KegiatanStatusService::normalizeReservationDeadline('', '2026-12-12', '10:00', true)['error']);
+    assertSameValue(null, KegiatanStatusService::normalizeReservationDeadline('', '2026-12-12', '10:00', false)['value']);
+});
+
+test('public reservation deadline and token verification details are visible', function (): void {
+    $view = file_get_contents(dirname(__DIR__) . '/src/Views/attendance_form.php');
+    $controller = file_get_contents(dirname(__DIR__) . '/src/Controllers/AttendanceController.php');
+    if ($view === false || $controller === false) {
+        throw new RuntimeException('Attendance public files cannot be read.');
+    }
+
+    assertContainsText('Batas terakhir reservasi', $view);
+    assertContainsText('Sisa waktu reservasi', $view);
+    assertContainsText('reservationServerNowMs', $view);
+    assertContainsText('Periksa data hasil pemeriksaan token berikut', $view);
+    assertContainsText('Nomor surat undangan:', $view);
+    assertContainsText('@input="clearPrefill()"', $view);
+    assertContainsText('$reservationCloseAt = $timing[\'reservation_closes_at\']', $controller);
+});
+
+test('dashboard counts use registrations and duplicate reservations have a database constraint', function (): void {
+    $dashboard = file_get_contents(dirname(__DIR__) . '/src/Views/dashboard.php');
+    $controller = file_get_contents(dirname(__DIR__) . '/src/Controllers/AttendanceController.php');
+    $migration = file_get_contents(dirname(__DIR__) . '/migrations/2026_12_11_reservation_without_biodata.sql');
+    if ($dashboard === false || $controller === false || $migration === false) {
+        throw new RuntimeException('Dashboard or reservation files cannot be read.');
+    }
+    assertContainsText("registration_count + ' Peserta Terdaftar'", $dashboard);
+    assertContainsText('Reservasi / Registrasi', $dashboard);
+    assertContainsText('kegiatan.registration_count > 0 || kegiatan.attendance_count > 0', $dashboard);
+    assertContainsText('uq_registration_kegiatan_reservation', $migration);
+    assertContainsText('reservation_deduplication', $migration);
+    assertContainsText('DELETE duplicate_registration', $migration);
+    assertContainsText('attendance.registration_id = dedup.keep_id', $migration);
+    assertContainsText('legacy_attendance.registration_id = registration.id', $migration);
+    assertContainsText("registration.status = ''attended''", $migration);
+    assertContainsText('participant_registration_token_aliases', $migration);
+    assertContainsText('INSERT INTO participant_registration_token_aliases', $migration);
+    assertContainsText('token_alias.id IS NOT NULL', $controller);
+    if (str_contains($migration, 'DROP TABLE IF EXISTS audit_logs')) {
+        throw new RuntimeException('Audit logs must not be removed by the reservation migration.');
+    }
+});
+
+test('attendance location errors distinguish permission, secure context, and device failures', function (): void {
+    $view = file_get_contents(dirname(__DIR__) . '/src/Views/attendance_form.php');
+    if ($view === false) {
+        throw new RuntimeException('Attendance view cannot be read.');
+    }
+    assertContainsText("permission.state === 'denied'", $view);
+    assertContainsText('Akses lokasi ditolak browser', $view);
+    assertContainsText('enableHighAccuracy: false', $view);
 });
 
 test('returning participants can prefill biodata by NIK', function (): void {
@@ -237,6 +364,7 @@ test('attendance writes lock identity rows before inserting', function (): void 
         throw new RuntimeException('Attendance controller cannot be read.');
     }
     assertContainsText('LIMIT 1 FOR UPDATE', $controller);
+    assertContainsText("SELECT * FROM kegiatan WHERE id = ? LIMIT 1 FOR UPDATE", $controller);
     assertContainsText('uq_attendances_kegiatan_identity', file_get_contents(dirname(__DIR__) . '/migrations/2026_07_13_attendance_unique.sql'));
 });
 

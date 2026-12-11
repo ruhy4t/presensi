@@ -23,6 +23,8 @@ class KegiatanController
 
         try {
             $this->ensureCatatanColumn($pdo);
+            KegiatanStatusService::ensureReservationDeadlineColumn($pdo);
+            KegiatanStatusService::ensureReservationRequiredColumn($pdo);
             KegiatanStatusService::autoActivateToday($pdo);
 
             if ($user['role'] === 'admin') {
@@ -67,10 +69,14 @@ class KegiatanController
         $jenis_kegiatan = $_POST['jenis_kegiatan'] ?? 'Daring';
         $nomor_surat_undangan = trim($_POST['nomor_surat_undangan'] ?? '');
         $perlu_biodata = $_POST['perlu_biodata'] ?? 'Ya';
+        $perlu_reservasi = $_POST['perlu_reservasi'] ?? 'Ya';
         $schedule = KegiatanStatusService::normalizeRange($_POST['tanggal_pelaksanaan'] ?? '', $_POST['tanggal_selesai'] ?? '');
         $tanggal_pelaksanaan = $schedule['start'];
         $tanggal_selesai = $schedule['end'];
         $waktu_pelaksanaan = $_POST['waktu_pelaksanaan'] ?? null;
+        $reservationDeadlineInput = $perlu_reservasi === 'Ya'
+            ? ($_POST['reservation_closes_at'] ?? '')
+            : '';
         $tempat_pelaksanaan = $_POST['tempat_pelaksanaan'] ?? null;
         $radius_enabled = !empty($_POST['radius_enabled']);
         $latitude = trim($_POST['latitude'] ?? '');
@@ -103,6 +109,9 @@ class KegiatanController
 
         if (!in_array($perlu_biodata, ['Ya', 'Tidak'], true)) {
             $perlu_biodata = 'Ya';
+        }
+        if (!in_array($perlu_reservasi, ['Ya', 'Tidak'], true)) {
+            $perlu_reservasi = 'Ya';
         }
 
         if ($perlu_biodata === 'Ya' && $nomor_surat_undangan === '') {
@@ -141,20 +150,34 @@ class KegiatanController
             $waktu_pelaksanaan = 'Sesuai jadwal gelombang';
         }
 
+        $reservationDeadline = KegiatanStatusService::normalizeReservationDeadline(
+            $reservationDeadlineInput,
+            $tanggal_pelaksanaan,
+            $waktu_pelaksanaan,
+            $perlu_reservasi === 'Ya'
+        );
+        if ($reservationDeadline['error'] !== null) {
+            $_SESSION['flash_error'] = $reservationDeadline['error'];
+            header('Location: /dashboard');
+            exit;
+        }
+
         try {
             KegiatanStatusService::ensureManualStatusColumn($pdo);
             KegiatanUrlService::ensureTokenColumn($pdo);
             $this->ensureCatatanColumn($pdo);
 
             KegiatanStatusService::ensureEndDateColumn($pdo);
+            KegiatanStatusService::ensureReservationDeadlineColumn($pdo);
+            KegiatanStatusService::ensureReservationRequiredColumn($pdo);
             $status = KegiatanStatusService::automaticStatusForDate($tanggal_pelaksanaan, $tanggal_selesai);
 
             $attendanceToken = KegiatanUrlService::generateUniqueToken($pdo);
             $pdo->beginTransaction();
-            $stmt = $pdo->prepare("INSERT INTO kegiatan (user_id, nama_kegiatan, jenis_kegiatan, nomor_surat_undangan, perlu_biodata, tanggal_pelaksanaan, tanggal_selesai, waktu_pelaksanaan, tempat_pelaksanaan, radius_enabled, latitude, longitude, radius_meters, gelombang_enabled, catatan, pejabat_penanggung_jawab, jabatan_penanggung_jawab, nip_penanggung_jawab, status, status_manual, attendance_token) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)");
+            $stmt = $pdo->prepare("INSERT INTO kegiatan (user_id, nama_kegiatan, jenis_kegiatan, nomor_surat_undangan, perlu_biodata, perlu_reservasi, tanggal_pelaksanaan, tanggal_selesai, waktu_pelaksanaan, reservation_closes_at, tempat_pelaksanaan, radius_enabled, latitude, longitude, radius_meters, gelombang_enabled, catatan, pejabat_penanggung_jawab, jabatan_penanggung_jawab, nip_penanggung_jawab, status, status_manual, attendance_token) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)");
             $stmt->execute([
-                $user_id, $nama, $jenis_kegiatan, $nomor_surat_undangan ?: null, $perlu_biodata,
-                $tanggal_pelaksanaan, $tanggal_selesai, $waktu_pelaksanaan, $tempat_pelaksanaan,
+                $user_id, $nama, $jenis_kegiatan, $nomor_surat_undangan ?: null, $perlu_biodata, $perlu_reservasi,
+                $tanggal_pelaksanaan, $tanggal_selesai, $waktu_pelaksanaan, $reservationDeadline['value'], $tempat_pelaksanaan,
                 $radius_enabled ? 1 : 0, $radius_enabled ? $latitude : null,
                 $radius_enabled ? $longitude : null, $radius_enabled ? (int) $radius_meters : null,
                 $gelombang_enabled ? 1 : 0, $catatan ?: null, $pejabat_penanggung_jawab,
@@ -194,10 +217,14 @@ class KegiatanController
         $jenis_kegiatan = $_POST['jenis_kegiatan'] ?? 'Daring';
         $nomor_surat_undangan = trim($_POST['nomor_surat_undangan'] ?? '');
         $perlu_biodata = $_POST['perlu_biodata'] ?? 'Ya';
+        $perlu_reservasi = $_POST['perlu_reservasi'] ?? 'Ya';
         $schedule = KegiatanStatusService::normalizeRange($_POST['tanggal_pelaksanaan'] ?? '', $_POST['tanggal_selesai'] ?? '');
         $tanggal_pelaksanaan = $schedule['start'];
         $tanggal_selesai = $schedule['end'];
         $waktu_pelaksanaan = $_POST['waktu_pelaksanaan'] ?? null;
+        $reservationDeadlineInput = $perlu_reservasi === 'Ya'
+            ? ($_POST['reservation_closes_at'] ?? '')
+            : '';
         $tempat_pelaksanaan = $_POST['tempat_pelaksanaan'] ?? null;
         $radius_enabled = !empty($_POST['radius_enabled']);
         $latitude = trim($_POST['latitude'] ?? '');
@@ -223,6 +250,9 @@ class KegiatanController
 
         if (!in_array($perlu_biodata, ['Ya', 'Tidak'], true)) {
             $perlu_biodata = 'Ya';
+        }
+        if (!in_array($perlu_reservasi, ['Ya', 'Tidak'], true)) {
+            $perlu_reservasi = 'Ya';
         }
 
         if ($perlu_biodata === 'Ya' && $nomor_surat_undangan === '') {
@@ -259,6 +289,18 @@ class KegiatanController
             $tanggal_selesai = $waveRange['end'];
             $waktu_pelaksanaan = 'Sesuai jadwal gelombang';
         }
+
+        $reservationDeadline = KegiatanStatusService::normalizeReservationDeadline(
+            $reservationDeadlineInput,
+            $tanggal_pelaksanaan,
+            $waktu_pelaksanaan,
+            $perlu_reservasi === 'Ya'
+        );
+        if ($reservationDeadline['error'] !== null) {
+            $_SESSION['flash_error'] = $reservationDeadline['error'];
+            header('Location: /dashboard');
+            exit;
+        }
         
         $user_id = $_SESSION['user_id'];
         $user = AuthMiddleware::user();
@@ -266,6 +308,8 @@ class KegiatanController
         try {
             KegiatanStatusService::ensureManualStatusColumn($pdo);
             KegiatanStatusService::ensureEndDateColumn($pdo);
+            KegiatanStatusService::ensureReservationDeadlineColumn($pdo);
+            KegiatanStatusService::ensureReservationRequiredColumn($pdo);
             $this->ensureCatatanColumn($pdo);
 
             // Check ownership or admin
@@ -280,8 +324,8 @@ class KegiatanController
             }
 
             $params = [
-                $nama, $jenis_kegiatan, $nomor_surat_undangan ?: null, $perlu_biodata,
-                $tanggal_pelaksanaan, $tanggal_selesai, $waktu_pelaksanaan, $tempat_pelaksanaan,
+                $nama, $jenis_kegiatan, $nomor_surat_undangan ?: null, $perlu_biodata, $perlu_reservasi,
+                $tanggal_pelaksanaan, $tanggal_selesai, $waktu_pelaksanaan, $reservationDeadline['value'], $tempat_pelaksanaan,
                 $radius_enabled ? 1 : 0, $radius_enabled ? $latitude : null,
                 $radius_enabled ? $longitude : null, $radius_enabled ? (int) $radius_meters : null,
                 $gelombang_enabled ? 1 : 0, $catatan ?: null, $pejabat_penanggung_jawab,
@@ -295,7 +339,7 @@ class KegiatanController
             }
 
             $pdo->beginTransaction();
-            $stmt = $pdo->prepare("UPDATE kegiatan SET nama_kegiatan = ?, jenis_kegiatan = ?, nomor_surat_undangan = ?, perlu_biodata = ?, tanggal_pelaksanaan = ?, tanggal_selesai = ?, waktu_pelaksanaan = ?, tempat_pelaksanaan = ?, radius_enabled = ?, latitude = ?, longitude = ?, radius_meters = ?, gelombang_enabled = ?, catatan = ?, pejabat_penanggung_jawab = ?, jabatan_penanggung_jawab = ?, nip_penanggung_jawab = ?$statusSql WHERE id = ?");
+            $stmt = $pdo->prepare("UPDATE kegiatan SET nama_kegiatan = ?, jenis_kegiatan = ?, nomor_surat_undangan = ?, perlu_biodata = ?, perlu_reservasi = ?, tanggal_pelaksanaan = ?, tanggal_selesai = ?, waktu_pelaksanaan = ?, reservation_closes_at = ?, tempat_pelaksanaan = ?, radius_enabled = ?, latitude = ?, longitude = ?, radius_meters = ?, gelombang_enabled = ?, catatan = ?, pejabat_penanggung_jawab = ?, jabatan_penanggung_jawab = ?, nip_penanggung_jawab = ?$statusSql WHERE id = ?");
             $params[] = $id;
             $stmt->execute($params);
             if (array_key_exists('school_names', $_POST)) {
@@ -340,23 +384,30 @@ class KegiatanController
 
         try {
             KegiatanStatusService::ensureManualStatusColumn($pdo);
+            $pdo->beginTransaction();
 
-            $stmt = $pdo->prepare("SELECT * FROM kegiatan WHERE id = ?");
+            $stmt = $pdo->prepare("SELECT * FROM kegiatan WHERE id = ? LIMIT 1 FOR UPDATE");
             $stmt->execute([$id]);
             $kegiatan = $stmt->fetch();
 
             if (!$kegiatan || ($user['role'] !== 'admin' && $kegiatan['user_id'] != $user_id)) {
+                $pdo->rollBack();
                 $_SESSION['flash_error'] = "Akses ditolak.";
                 header('Location: /dashboard');
                 exit;
             }
 
             if ($status === 'Dihapus') {
-                $stmtCheck = $pdo->prepare("SELECT COUNT(*) FROM attendances WHERE kegiatan_id = ?");
-                $stmtCheck->execute([$id]);
-                $count = $stmtCheck->fetchColumn();
+                $stmtCheck = $pdo->prepare("
+                    SELECT
+                        (SELECT COUNT(*) FROM attendances WHERE kegiatan_id = ?) +
+                        (SELECT COUNT(*) FROM participant_registrations WHERE kegiatan_id = ?) AS participant_count
+                ");
+                $stmtCheck->execute([$id, $id]);
+                $count = (int) $stmtCheck->fetchColumn();
 
                 if ($count > 0) {
+                    $pdo->rollBack();
                     $_SESSION['flash_error'] = "Kegiatan tidak bisa dihapus karena sudah memiliki data peserta.";
                     header('Location: /dashboard');
                     exit;
@@ -366,10 +417,15 @@ class KegiatanController
             $statusManual = KegiatanStatusService::manualFlagForStatus($status);
             $stmt = $pdo->prepare("UPDATE kegiatan SET status = ?, status_manual = ? WHERE id = ?");
             $stmt->execute([$status, $statusManual, $id]);
+            $pdo->commit();
 
             $_SESSION['flash_success'] = "Status kegiatan berhasil diubah menjadi $status.";
             $this->logActivity("UPDATE_STATUS_KEGIATAN", "Status changed to $status for ID: $id");
         } catch (PDOException $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            error_log($e->getMessage());
             $_SESSION['flash_error'] = "Gagal mengubah status kegiatan.";
         }
 

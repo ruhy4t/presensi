@@ -9,7 +9,6 @@ CREATE TABLE IF NOT EXISTS users (
     PRIMARY KEY (id),
     UNIQUE KEY uq_users_username (username)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
 CREATE TABLE IF NOT EXISTS kegiatan (
     id INT NOT NULL AUTO_INCREMENT,
     user_id INT UNSIGNED NOT NULL,
@@ -17,6 +16,9 @@ CREATE TABLE IF NOT EXISTS kegiatan (
     tanggal_pelaksanaan DATE NULL,
     tanggal_selesai DATE NULL,
     waktu_pelaksanaan VARCHAR(100) NULL,
+    perlu_biodata ENUM('Ya','Tidak') NOT NULL DEFAULT 'Ya',
+    perlu_reservasi ENUM('Ya','Tidak') NOT NULL DEFAULT 'Ya',
+    reservation_closes_at DATETIME NULL,
     tempat_pelaksanaan VARCHAR(255) NULL,
     pejabat_penanggung_jawab VARCHAR(200) NULL,
     jabatan_penanggung_jawab VARCHAR(200) NULL,

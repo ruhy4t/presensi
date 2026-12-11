@@ -4,6 +4,8 @@ class KegiatanStatusService
 {
     private static $manualColumnChecked = false;
     private static $endDateColumnChecked = false;
+    private static $reservationDeadlineColumnChecked = false;
+    private static $reservationRequiredColumnChecked = false;
 
     public static function ensureManualStatusColumn(PDO $pdo)
     {
@@ -137,6 +139,81 @@ class KegiatanStatusService
             $pdo->exec("ALTER TABLE kegiatan ADD COLUMN tanggal_selesai DATE NULL AFTER tanggal_pelaksanaan");
         }
         self::$endDateColumnChecked = true;
+    }
+
+    public static function ensureReservationDeadlineColumn(PDO $pdo): void
+    {
+        if (self::$reservationDeadlineColumnChecked) {
+            return;
+        }
+
+        $stmt = $pdo->prepare("SHOW COLUMNS FROM kegiatan LIKE 'reservation_closes_at'");
+        $stmt->execute();
+        if (!$stmt->fetch()) {
+            $pdo->exec("ALTER TABLE kegiatan ADD COLUMN reservation_closes_at DATETIME NULL AFTER waktu_pelaksanaan");
+        }
+        self::$reservationDeadlineColumnChecked = true;
+    }
+
+    public static function ensureReservationRequiredColumn(PDO $pdo): void
+    {
+        if (self::$reservationRequiredColumnChecked) {
+            return;
+        }
+
+        $stmt = $pdo->prepare("SHOW COLUMNS FROM kegiatan LIKE 'perlu_reservasi'");
+        $stmt->execute();
+        if (!$stmt->fetch()) {
+            $pdo->exec("ALTER TABLE kegiatan ADD COLUMN perlu_reservasi ENUM('Ya','Tidak') NOT NULL DEFAULT 'Ya' AFTER perlu_biodata");
+        }
+        self::$reservationRequiredColumnChecked = true;
+    }
+
+    public static function normalizeReservationDeadline(
+        mixed $value,
+        ?string $tanggalPelaksanaan,
+        mixed $waktuPelaksanaan,
+        bool $required = true
+    ): array {
+        $start = self::eventStart($tanggalPelaksanaan, $waktuPelaksanaan);
+        $raw = trim((string) $value);
+        $deadline = null;
+
+        if ($raw !== '') {
+            $normalized = str_replace('T', ' ', $raw);
+            $deadline = DateTimeImmutable::createFromFormat('!Y-m-d H:i', $normalized, new DateTimeZone('Asia/Jakarta'));
+            if (!$deadline || $deadline->format('Y-m-d H:i') !== $normalized) {
+                return ['value' => null, 'error' => 'Batas reservasi tidak valid.'];
+            }
+        } elseif ($required) {
+            return ['value' => null, 'error' => 'Batas akhir reservasi wajib diisi jika reservasi diperlukan.'];
+        } elseif ($required && $start !== null) {
+            $deadline = $start->modify('-90 minutes');
+        }
+
+        if ($deadline !== null && $start !== null && $deadline > $start) {
+            return ['value' => null, 'error' => 'Batas reservasi tidak boleh setelah jam kegiatan dimulai.'];
+        }
+
+        return [
+            'value' => $deadline?->format('Y-m-d H:i:s'),
+            'error' => null
+        ];
+    }
+
+    private static function eventStart(?string $tanggalPelaksanaan, mixed $waktuPelaksanaan): ?DateTimeImmutable
+    {
+        $date = self::normalizeDate($tanggalPelaksanaan ?? '');
+        if ($date === null) {
+            return null;
+        }
+
+        $time = '00:00';
+        if (preg_match('/\b([01]?\d|2[0-3])[:.]([0-5]\d)\b/', (string) $waktuPelaksanaan, $matches)) {
+            $time = sprintf('%02d:%02d', (int) $matches[1], (int) $matches[2]);
+        }
+
+        return new DateTimeImmutable($date . ' ' . $time, new DateTimeZone('Asia/Jakarta'));
     }
 
     public static function todayDate()

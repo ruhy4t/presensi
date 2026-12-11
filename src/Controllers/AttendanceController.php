@@ -30,6 +30,8 @@ class AttendanceController
         try {
             KegiatanStatusService::autoActivateToday($pdo);
             KegiatanUrlService::ensureTokenColumn($pdo);
+            KegiatanStatusService::ensureReservationDeadlineColumn($pdo);
+            KegiatanStatusService::ensureReservationRequiredColumn($pdo);
 
             $lookupColumn = $column === 'attendance_token' ? 'attendance_token' : 'id';
             $legacyOnlySql = $lookupColumn === 'id' ? 'AND attendance_token IS NULL' : '';
@@ -58,11 +60,18 @@ class AttendanceController
 
             $timing = $this->getEventTiming($kegiatan);
             $tanggalPelaksanaan = $timing['date'];
-            $isBeforeEvent = $timing['is_before_confirmation'] && !$timing['is_after_event'];
-            $isEventDay = $timing['is_event_day'] && $timing['can_confirm_attendance'];
+            $isBeforeEvent = $timing['is_before_reservation'] && !$timing['is_after_event'];
+            $isEventDay = $timing['is_event_day'];
             $canConfirmAttendance = $timing['can_confirm_attendance'];
+            $canDirectAttendance = $timing['can_direct_attendance'];
+            $canReserveAttendance = $timing['can_reserve'];
+            $requiresReservation = ($kegiatan['perlu_reservasi'] ?? 'Ya') === 'Ya';
             $isAfterEvent = $timing['is_after_event'];
             $confirmationOpenLabel = $timing['confirmation_open_label'];
+            $directAttendanceOpenLabel = $timing['direct_attendance_open_label'];
+            $reservationCloseLabel = $timing['reservation_close_label'];
+            $reservationCloseAt = $timing['reservation_closes_at'];
+            $reservationServerNow = new DateTimeImmutable('now', new DateTimeZone('Asia/Jakarta'));
             $needsBiodata = ($kegiatan['perlu_biodata'] ?? 'Ya') === 'Ya';
             $gelombangOptions = $this->getGelombangOptions((int) $kegiatan['id']);
             $radiusEnabled = AttendanceLocationService::isEnabled($kegiatan);
@@ -119,8 +128,12 @@ class AttendanceController
                 LEFT JOIN participants p ON p.id = pr.participant_id
                 INNER JOIN kegiatan k ON k.id = pr.kegiatan_id
                 LEFT JOIN kegiatan_gelombang kg ON kg.id = pr.gelombang_id
+                LEFT JOIN participant_registration_token_aliases token_alias
+                    ON token_alias.registration_id = pr.id
+                   AND token_alias.kegiatan_id = ?
+                   AND token_alias.token_code = ?
                 WHERE pr.kegiatan_id = ?
-                  AND pr.token_code = ?
+                  AND (pr.token_code = ? OR token_alias.id IS NOT NULL)
                   AND (
                       NULLIF(TRIM(k.nomor_surat_undangan), '') IS NULL
                       OR TRIM(k.nomor_surat_undangan) = '-'
@@ -128,7 +141,7 @@ class AttendanceController
                   )
                 LIMIT 1
             ");
-            $stmt->execute([$kegiatanId, $token, $nomorSurat]);
+            $stmt->execute([$kegiatanId, $token, $kegiatanId, $token, $nomorSurat]);
             $row = $stmt->fetch();
 
             if (!$row) {
@@ -310,7 +323,13 @@ class AttendanceController
             $this->jsonError('Gelombang wajib dipilih sesuai undangan.');
             return;
         }
-        $canConfirmNow = $this->canParticipantConfirmNow($kegiatan, $gelombangId);
+        $canDirectNow = $this->canParticipantDirectConfirmNow($kegiatan, $gelombangId);
+        if (!$canDirectNow && !$timing['can_reserve']) {
+            $this->jsonError(($kegiatan['perlu_reservasi'] ?? 'Ya') === 'Ya'
+                ? 'Batas reservasi sudah berakhir. Gunakan konfirmasi kehadiran dengan token atau hadir langsung saat jendela presensi dibuka.'
+                : 'Kehadiran belum dibuka. Silakan coba kembali saat jendela presensi dimulai.');
+            return;
+        }
 
         $signatureFile = $this->saveSignature($signatureData);
         if (!$signatureFile) {
@@ -320,11 +339,29 @@ class AttendanceController
 
         try {
             $pdo->beginTransaction();
+            $activityLock = $pdo->prepare('SELECT * FROM kegiatan WHERE id = ? LIMIT 1 FOR UPDATE');
+            $activityLock->execute([$kegiatanId]);
+            $lockedKegiatan = $activityLock->fetch();
+            if (!$lockedKegiatan || $this->kegiatanUnavailable($lockedKegiatan)) {
+                $pdo->rollBack();
+                $this->deleteSignatureFile($signatureFile);
+                $this->jsonError('Kegiatan tidak ditemukan atau sudah ditutup.');
+                return;
+            }
+
+            $lockedTiming = $this->getEventTiming($lockedKegiatan);
+            $lockedCanDirectNow = $this->canParticipantDirectConfirmNow($lockedKegiatan, $gelombangId);
+            if (!$lockedCanDirectNow && !$lockedTiming['can_reserve']) {
+                $pdo->rollBack();
+                $this->deleteSignatureFile($signatureFile);
+                $this->jsonError('Batas reservasi sudah berakhir. Gunakan konfirmasi kehadiran dengan token atau hadir langsung saat jendela presensi dibuka.');
+                return;
+            }
 
             $participantId = $this->upsertParticipant($data, $signatureFile);
             $registration = $this->upsertRegistration($kegiatanId, $participantId, $gelombangId);
 
-            if ($canConfirmNow) {
+            if ($lockedCanDirectNow) {
                 if (empty($_POST['confirm_hadir'])) {
                     $pdo->rollBack();
                     $this->deleteSignatureFile($signatureFile);
@@ -334,7 +371,7 @@ class AttendanceController
 
                 $participant = $this->getParticipant($participantId);
                 $participant['gelombang_id'] = $registration['gelombang_id'] ?? $gelombangId;
-                $confirmResult = $this->confirmAttendance($registration['id'], $kegiatanId, $participant, false, $kegiatan);
+                $confirmResult = $this->confirmAttendance($registration['id'], $kegiatanId, $participant, false, $lockedKegiatan);
                 if (!$confirmResult['ok']) {
                     $pdo->rollBack();
                     $this->deleteSignatureFile($signatureFile);
@@ -420,6 +457,10 @@ class AttendanceController
             $this->jsonError('Kegiatan bergelombang harus menggunakan reservasi biodata.');
             return;
         }
+        if (($kegiatan['perlu_reservasi'] ?? 'Ya') !== 'Ya') {
+            $this->jsonError('Kegiatan ini tidak memerlukan reservasi.');
+            return;
+        }
         if (!KegiatanSchoolService::valid($pdo, $kegiatanId, $instansi)) {
             $this->jsonError('Pilih sekolah dari daftar sekolah kegiatan ini.');
             return;
@@ -430,8 +471,8 @@ class AttendanceController
             $this->jsonError('Kegiatan sudah selesai.');
             return;
         }
-        if ($timing['can_confirm_attendance']) {
-            $this->jsonError('Jendela presensi sudah dibuka. Gunakan formulir konfirmasi kehadiran langsung.');
+        if (!$timing['can_reserve']) {
+            $this->jsonError('Batas reservasi sudah berakhir. Gunakan formulir konfirmasi kehadiran.');
             return;
         }
         if ($timing['is_after_event']) {
@@ -447,8 +488,24 @@ class AttendanceController
 
         try {
             $pdo->beginTransaction();
-            $activityLock = $pdo->prepare('SELECT id FROM kegiatan WHERE id = ? LIMIT 1 FOR UPDATE');
+            $activityLock = $pdo->prepare('SELECT * FROM kegiatan WHERE id = ? LIMIT 1 FOR UPDATE');
             $activityLock->execute([$kegiatanId]);
+            $lockedKegiatan = $activityLock->fetch();
+            if (!$lockedKegiatan || $this->kegiatanUnavailable($lockedKegiatan)) {
+                $pdo->rollBack();
+                $this->deleteSignatureFile($signatureFile);
+                $this->jsonError('Kegiatan tidak ditemukan atau sudah ditutup.');
+                return;
+            }
+
+            $lockedTiming = $this->getEventTiming($lockedKegiatan);
+            if (!$lockedTiming['can_reserve']) {
+                $pdo->rollBack();
+                $this->deleteSignatureFile($signatureFile);
+                $this->jsonError('Batas reservasi sudah berakhir. Gunakan formulir konfirmasi kehadiran.');
+                return;
+            }
+
             $existingStmt = $pdo->prepare("
                 SELECT pr.id
                 FROM participant_registrations pr
@@ -521,6 +578,24 @@ class AttendanceController
 
         try {
             $pdo->beginTransaction();
+            $activityLock = $pdo->prepare('SELECT * FROM kegiatan WHERE id = ? LIMIT 1 FOR UPDATE');
+            $activityLock->execute([$kegiatanId]);
+            $lockedKegiatan = $activityLock->fetch();
+            if (!$lockedKegiatan || $this->kegiatanUnavailable($lockedKegiatan)) {
+                $pdo->rollBack();
+                $this->deleteSignatureFile($fileName);
+                $this->jsonError('Kegiatan tidak ditemukan atau sudah ditutup.');
+                return;
+            }
+
+            $lockedTiming = $this->getEventTiming($lockedKegiatan);
+            if (!$lockedTiming['can_confirm_attendance']) {
+                $pdo->rollBack();
+                $this->jsonError('Presensi belum dibuka. Konfirmasi kehadiran baru dapat dilakukan mulai ' .
+                    $lockedTiming['confirmation_open_label'] . ' WIB.');
+                return;
+            }
+            $kegiatan = $lockedKegiatan;
 
             $stmt = $pdo->prepare("
                 SELECT pr.id AS registration_id, pr.status, pr.gelombang_id,
@@ -532,8 +607,12 @@ class AttendanceController
                 FROM participant_registrations pr
                 LEFT JOIN participants p ON p.id = pr.participant_id
                 INNER JOIN kegiatan k ON k.id = pr.kegiatan_id
+                LEFT JOIN participant_registration_token_aliases token_alias
+                    ON token_alias.registration_id = pr.id
+                   AND token_alias.kegiatan_id = ?
+                   AND token_alias.token_code = ?
                 WHERE pr.kegiatan_id = ?
-                  AND pr.token_code = ?
+                  AND (pr.token_code = ? OR token_alias.id IS NOT NULL)
                   AND (
                       NULLIF(TRIM(k.nomor_surat_undangan), '') IS NULL
                       OR TRIM(k.nomor_surat_undangan) = '-'
@@ -541,7 +620,7 @@ class AttendanceController
                   )
                 LIMIT 1
             ");
-            $stmt->execute([$kegiatanId, $token, $nomorSurat]);
+            $stmt->execute([$kegiatanId, $token, $kegiatanId, $token, $nomorSurat]);
             $participant = $stmt->fetch();
 
             if (!$participant) {
@@ -921,8 +1000,8 @@ class AttendanceController
         }
 
         $timing = $this->getEventTiming($kegiatan);
-        if (!$timing['can_confirm_attendance']) {
-            $this->jsonError('Presensi belum dibuka. Konfirmasi kehadiran baru dapat dilakukan mulai ' . $timing['confirmation_open_label'] . ' WIB.');
+        if (!$timing['can_direct_attendance']) {
+            $this->jsonError('Presensi langsung belum dibuka. Kehadiran tanpa reservasi dapat dilakukan mulai ' . $timing['direct_attendance_open_label'] . ' WIB.');
             return;
         }
 
@@ -946,6 +1025,24 @@ class AttendanceController
 
         try {
             $pdo->beginTransaction();
+            $activityLock = $pdo->prepare('SELECT * FROM kegiatan WHERE id = ? LIMIT 1 FOR UPDATE');
+            $activityLock->execute([$kegiatanId]);
+            $lockedKegiatan = $activityLock->fetch();
+            if (!$lockedKegiatan || $this->kegiatanUnavailable($lockedKegiatan)) {
+                $pdo->rollBack();
+                $this->jsonError('Kegiatan tidak ditemukan atau sudah ditutup.');
+                return;
+            }
+
+            $lockedTiming = $this->getEventTiming($lockedKegiatan);
+            if (!$lockedTiming['can_direct_attendance']) {
+                $pdo->rollBack();
+                $this->deleteSignatureFile($fileName);
+                $this->jsonError('Presensi langsung belum dibuka. Kehadiran tanpa reservasi dapat dilakukan mulai ' . $lockedTiming['direct_attendance_open_label'] . ' WIB.');
+                return;
+            }
+            $kegiatan = $lockedKegiatan;
+
             $reservationStmt = $pdo->prepare("
                 SELECT id, status, gelombang_id
                 FROM participant_registrations
@@ -1021,6 +1118,8 @@ class AttendanceController
 
         KegiatanStatusService::ensureManualStatusColumn($pdo);
         KegiatanStatusService::ensureEndDateColumn($pdo);
+        KegiatanStatusService::ensureReservationDeadlineColumn($pdo);
+        KegiatanStatusService::ensureReservationRequiredColumn($pdo);
 
         $stmt = $pdo->prepare("
             SELECT *
@@ -1038,6 +1137,13 @@ class AttendanceController
         ");
         $stmt->execute([$kegiatanId, KegiatanStatusService::todayDate()]);
         return $stmt->fetch();
+    }
+
+    private function kegiatanUnavailable(array $kegiatan): bool
+    {
+        return in_array($kegiatan['status'] ?? '', ['Dihapus', 'Diarsipkan'], true)
+            || (($kegiatan['status'] ?? '') === 'Non-Aktif'
+                && (int) ($kegiatan['status_manual'] ?? 0) === 1);
     }
 
     private function getGelombangOptions(int $kegiatanId): array
@@ -1108,6 +1214,15 @@ class AttendanceController
         return $this->participantScheduleResult($kegiatan, $gelombangId)['ok'];
     }
 
+    private function canParticipantDirectConfirmNow(array $kegiatan, ?int $gelombangId): bool
+    {
+        if ((int) ($kegiatan['gelombang_enabled'] ?? 0) === 1) {
+            return $this->canParticipantConfirmNow($kegiatan, $gelombangId);
+        }
+
+        return $this->getEventTiming($kegiatan)['can_direct_attendance'];
+    }
+
     private function participantScheduleResult(array $kegiatan, ?int $gelombangId): array
     {
         if ((int) ($kegiatan['gelombang_enabled'] ?? 0) === 1) {
@@ -1136,28 +1251,45 @@ class AttendanceController
         return ['ok' => true];
     }
 
-    private function getEventTiming(array $kegiatan)
+    private function getEventTiming(array $kegiatan, ?DateTimeImmutable $now = null)
     {
-        $now = new DateTimeImmutable('now', new DateTimeZone('Asia/Jakarta'));
+        $now = ($now ?? new DateTimeImmutable('now', new DateTimeZone('Asia/Jakarta')))
+            ->setTimezone(new DateTimeZone('Asia/Jakarta'));
         $today = $now->format('Y-m-d');
         $tanggalPelaksanaan = $this->normalizeDate($kegiatan['tanggal_pelaksanaan'] ?? '');
         $tanggalSelesai = $this->normalizeDate($kegiatan['tanggal_selesai'] ?? '') ?? $tanggalPelaksanaan;
         $startsAt = $this->eventStartsAt($kegiatan, $tanggalPelaksanaan);
         $confirmationOpensAt = $startsAt ? $startsAt->modify('-90 minutes') : null;
+        $configuredReservationClose = $this->parseReservationDeadline($kegiatan['reservation_closes_at'] ?? null);
+        $reservationClosesAt = $configuredReservationClose ?? $confirmationOpensAt;
+        $directAttendanceOpensAt = $startsAt ? $startsAt->modify('-90 minutes') : null;
         $isManuallyOpen = ($kegiatan['status'] ?? '') === 'Aktif' && (int) ($kegiatan['status_manual'] ?? 0) === 1;
         $hasOpened = !$confirmationOpensAt || $now >= $confirmationOpensAt;
         $hasEnded = $tanggalSelesai && $tanggalSelesai < $today;
         $canConfirmAttendance = $hasOpened && (!$hasEnded || $isManuallyOpen);
+        $canDirectAttendance = (!$directAttendanceOpensAt || $now >= $directAttendanceOpensAt)
+            && (!$hasEnded || $isManuallyOpen);
+        $canReserve = ($kegiatan['perlu_reservasi'] ?? 'Ya') === 'Ya'
+            && (!$reservationClosesAt || $now < $reservationClosesAt)
+            && !$hasEnded;
 
         return [
             'date' => $tanggalPelaksanaan,
             'end_date' => $tanggalSelesai,
             'starts_at' => $startsAt,
+            'reservation_closes_at' => $reservationClosesAt,
             'confirmation_opens_at' => $confirmationOpensAt,
+            'direct_attendance_opens_at' => $directAttendanceOpensAt,
+            'reservation_close_label' => $reservationClosesAt ? $reservationClosesAt->format('d/m/Y H:i') : 'sekarang',
             'confirmation_open_label' => $confirmationOpensAt ? $confirmationOpensAt->format('d/m/Y H:i') : 'sekarang',
+            'direct_attendance_open_label' => $directAttendanceOpensAt ? $directAttendanceOpensAt->format('d/m/Y H:i') : 'sekarang',
+            'can_reserve' => $canReserve,
             'can_confirm_attendance' => $canConfirmAttendance,
+            'can_direct_attendance' => $canDirectAttendance,
             'is_before_event' => $tanggalPelaksanaan && $tanggalPelaksanaan > $today,
+            'is_before_reservation' => $canReserve,
             'is_before_confirmation' => !$canConfirmAttendance,
+            'is_before_direct_attendance' => !$canDirectAttendance,
             'is_event_day' => !$tanggalPelaksanaan || ($tanggalPelaksanaan <= $today && $tanggalSelesai >= $today),
             'is_after_event' => $hasEnded
         ];
@@ -1183,6 +1315,21 @@ class AttendanceController
         }
 
         return new DateTimeImmutable($tanggalPelaksanaan . ' ' . $time, new DateTimeZone('Asia/Jakarta'));
+    }
+
+    private function parseReservationDeadline(mixed $value): ?DateTimeImmutable
+    {
+        $value = trim((string) $value);
+        if ($value === '') {
+            return null;
+        }
+
+        $deadline = DateTimeImmutable::createFromFormat(
+            '!Y-m-d H:i:s',
+            $value,
+            new DateTimeZone('Asia/Jakarta')
+        );
+        return $deadline && $deadline->format('Y-m-d H:i:s') === $value ? $deadline : null;
     }
 
     private function normalizeDate($date)

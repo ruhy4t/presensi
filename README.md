@@ -82,16 +82,35 @@ Untuk memperbarui dari versi 1.1.0, impor
 ### Reservasi kehadiran
 
 - Operator menentukan apakah biodata lengkap wajib pada pengaturan kegiatan.
-- Di luar jendela presensi lama, reservasi tanpa biodata menyimpan data dasar,
-  pernyataan kesediaan hadir, dan tanda tangan, lalu memberikan token.
-- Saat jendela presensi lama dibuka, peserta tanpa biodata dapat memakai alur
-  presensi langsung yang sudah ada atau mengonfirmasi reservasi dengan token.
+- Operator menentukan apakah kegiatan memerlukan reservasi secara terpisah dari
+  biodata. Jika reservasi diperlukan, batas akhir reservasi wajib ditentukan
+  pada saat membuat atau mengedit kegiatan.
+- Kegiatan lama dan kegiatan baru secara default tetap memerlukan reservasi.
+- Jika reservasi tidak diperlukan, peserta langsung mengisi kehadiran tanpa
+  token atau proses reservasi.
+- Reservasi aktif sejak kegiatan disimpan dan ditutup saat jadwal presensi
+  kegiatan dibuka, yaitu 90 menit sebelum jam kegiatan dimulai.
+- Kehadiran tanpa reservasi dibuka bersamaan dengan jendela presensi,
+  yaitu 90 menit sebelum jam kegiatan dimulai.
+- Reservasi tanpa biodata menyimpan data dasar, pernyataan kesediaan hadir, dan
+  tanda tangan, lalu memberikan token.
+- Formulir publik menampilkan batas terakhir reservasi dalam format tanggal
+  Indonesia beserta hitung mundur berbasis waktu server.
+- Pemeriksaan token menampilkan nomor surat undangan dan data reservasi sebelum
+  konfirmasi kehadiran dapat dilakukan.
 - Reservasi tidak dihitung sebagai kehadiran; pencatatan aktual tetap mengikuti
   jadwal dan validasi radius yang berlaku.
 
 Untuk memperbarui database produksi, backup database terlebih dahulu lalu impor
 `migrations/2026_12_11_reservation_without_biodata.sql`. SQL tersebut aman
-diimpor ulang.
+diimpor ulang. Migration ini menambahkan kolom reservasi yang belum ada,
+mempertahankan satu baris reservasi untuk setiap kombinasi kegiatan, nama, dan
+nomor HP, memindahkan relasi kehadiran/riwayat koreksi dari baris duplikat, lalu
+menghapus duplikat tersebut. Token lama dari baris duplikat disimpan sebagai
+alias agar tetap dapat digunakan untuk konfirmasi. Tabel `audit_logs` tetap
+dipertahankan karena digunakan untuk jejak login dan tindakan admin. Tidak ada
+kolom aktif yang dihapus karena seluruh kolom yang tersisa masih digunakan oleh
+alur aplikasi.
 
 ## Pemeriksaan Sebelum Deployment
 

@@ -55,9 +55,11 @@ Dashboard hanya menampilkan kegiatan yang dapat diakses oleh akun Anda. Jika daf
 | Nama Kegiatan | Masukkan nama yang mudah dikenali peserta. |
 | Jenis Kegiatan | Pilih **Daring** atau **Luring**. |
 | Perlu Biodata | Pilih **Ya** jika peserta wajib mengisi biodata lengkap saat reservasi; pilih **Tidak** agar peserta mengisi data dasar reservasi saja. Pengaturan ini ditentukan operator, bukan peserta. |
+| Perlu Reservasi | Pilih **Ya** jika peserta wajib reservasi terlebih dahulu dan tentukan batas akhir reservasi. Pilih **Tidak** agar peserta langsung mengisi kehadiran tanpa token. |
 | Nomor Surat Undangan | Wajib diisi jika **Perlu Biodata** bernilai **Ya**. Berikan nomor yang benar kepada peserta karena akan dipakai saat konfirmasi. |
 | Tanggal Mulai / Selesai | Isi tanggal kegiatan. Tanggal selesai opsional untuk kegiatan lebih dari satu hari. Untuk kegiatan satu hari, cukup isi tanggal mulai. |
 | Jam Pelaksanaan | Isi rentang waktu yang mudah dipahami, misalnya `08:00–12:00 WIB`. |
+| Batas Akhir Reservasi | Wajib diisi jika **Perlu Reservasi** bernilai **Ya**. Nilai default adalah 90 menit sebelum kegiatan, tetapi admin dapat mengubahnya selama tidak melewati jam mulai kegiatan. |
 | Tempat Pelaksanaan | Isi lokasi kegiatan atau keterangan pertemuan daring. |
 | Radius lokasi | Opsional. Aktifkan hanya jika peserta harus melakukan presensi di sekitar lokasi tertentu. Isi koordinat dan radius dalam meter. Rentang radius yang diterima adalah 10–5.000 meter. |
 | Gelombang | Opsional dan hanya untuk kegiatan yang menggunakan biodata. Atur nama gelombang, tanggal, jam kegiatan, jendela waktu presensi, dan kuota bila diperlukan. |
@@ -86,18 +88,28 @@ Tautan/QR dapat digunakan peserta tanpa login operator. Untuk kegiatan yang perl
 
 ![Diagram alur peserta dari tautan kegiatan sampai konfirmasi kehadiran](./images/alur-peserta.svg)
 
+Alur peserta mengikuti pilihan **Perlu Reservasi**:
+
+- **Ya:** peserta reservasi terlebih dahulu, menerima token, lalu mengonfirmasi kehadiran pada jadwal presensi.
+- **Tidak:** peserta tidak menerima token dan langsung mengisi kehadiran saat jendela kehadiran dibuka.
+
 ### Jika kegiatan memerlukan biodata
 
 1. Peserta membuka tautan/QR dan mengisi biodata lengkap sesuai pengaturan operator. NIK yang pernah digunakan dapat membantu mengisi data sebelumnya; peserta tetap perlu memeriksa dan memperbarui data yang berubah.
-2. Jika jendela presensi belum dibuka, biodata tersimpan sebagai registrasi dan sistem memberikan token. Peserta menyimpan token tersebut.
-3. Setelah jendela presensi dibuka, peserta dapat memakai token untuk konfirmasi kehadiran atau mengisi biodata melalui formulir yang tersedia.
-4. Hanya konfirmasi yang lolos pemeriksaan jadwal dan radius yang mencatat peserta sebagai hadir. Jika radius lokasi aktif, izinkan akses lokasi dan lakukan konfirmasi dari area yang memenuhi radius.
+2. Jika reservasi diperlukan, biodata tersimpan sebagai registrasi dan sistem memberikan token. Peserta menyimpan token tersebut.
+3. Jika reservasi tidak diperlukan, peserta langsung melanjutkan ke formulir kehadiran saat jendela presensi dibuka.
+4. Pemilik token dapat mengonfirmasi kehadiran pada jadwal presensi. Sebelum konfirmasi, peserta menekan **Cek Reservasi** dan memeriksa data serta nomor surat undangan.
+5. Hanya konfirmasi yang lolos pemeriksaan jadwal dan radius yang mencatat peserta sebagai hadir. Jika radius lokasi aktif, izinkan akses lokasi dan lakukan konfirmasi dari area yang memenuhi radius.
 
 Jika kegiatan memiliki gelombang, peserta memilih gelombang sesuai undangan saat mengisi biodata. Perhatikan tanggal, jam, serta jendela presensi yang tertera.
 
-### Jika kegiatan tidak memerlukan biodata
+### Jika kegiatan tidak memerlukan biodata tetapi memerlukan reservasi
 
-Sebelum jendela presensi dibuka—termasuk pada hari kegiatan—peserta mengisi nama, instansi, jabatan, dan nomor HP, menyatakan bersedia hadir, lalu membubuhkan tanda tangan untuk reservasi. Sistem memberikan token; reservasi belum dihitung sebagai hadir. Setelah jendela presensi dibuka, peserta dapat mengisi formulir presensi langsung seperti alur lama atau memakai token reservasi. Sistem mencatat kehadiran aktual setelah pemeriksaan jadwal dan radius.
+Sejak kegiatan disimpan, peserta dapat mengisi nama, instansi, jabatan, dan nomor HP, menyatakan bersedia hadir, lalu membubuhkan tanda tangan untuk reservasi. Sistem menampilkan batas terakhir reservasi beserta hitung mundur dan memberikan token; reservasi belum dihitung sebagai hadir. Reservasi ditutup saat jadwal presensi kegiatan dibuka (90 menit sebelum kegiatan), sementara pemilik token dapat mengonfirmasi kehadiran. Sebelum konfirmasi, peserta memasukkan token dan nomor surat undangan, kemudian menekan **Cek Reservasi** untuk memeriksa nama, jabatan, unit kerja, nomor HP, serta nomor surat. Tombol konfirmasi hanya aktif setelah data hasil pemeriksaan cocok. Jika token atau nomor surat diubah setelah pemeriksaan, hasil lama otomatis dibersihkan dan peserta harus menekan **Cek Reservasi** lagi. Mulai 90 menit sebelum kegiatan, peserta yang belum reservasi dapat mengisi formulir kehadiran langsung di lokasi. Sistem mencatat kehadiran aktual setelah pemeriksaan jadwal dan radius.
+
+### Jika kegiatan tidak memerlukan reservasi
+
+Peserta tidak perlu mengambil token. Pada jendela kehadiran yang ditentukan, peserta langsung mengisi biodata atau data dasar sesuai pengaturan **Perlu Biodata**, lalu mengonfirmasi kehadiran di lokasi. Sistem tetap memeriksa jadwal dan radius.
 
 ## 6. Mengelola peserta dan token
 

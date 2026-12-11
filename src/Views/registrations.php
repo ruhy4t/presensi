@@ -115,7 +115,7 @@ function registrationPageUrl($page, $kegiatanId, array $filters = []) {
                 <p class="text-sm text-gray-500">10 baris per halaman</p>
             </div>
             <div class="overflow-x-auto">
-                <table class="w-full text-left whitespace-nowrap">
+                <table class="w-full min-w-[1180px] text-left whitespace-nowrap">
                     <thead class="bg-gray-50 border-b">
                         <tr>
                             <th class="px-4 py-3 text-sm font-semibold text-gray-600">Nama</th>
@@ -126,7 +126,7 @@ function registrationPageUrl($page, $kegiatanId, array $filters = []) {
                             <th class="px-4 py-3 text-sm font-semibold text-gray-600">Status</th>
                             <th class="px-4 py-3 text-sm font-semibold text-gray-600">Biodata Diisi</th>
                             <th class="px-4 py-3 text-sm font-semibold text-gray-600">Konfirmasi Hadir</th>
-                            <th class="px-4 py-3 text-sm font-semibold text-gray-600 text-center">Aksi</th>
+                            <th class="sticky right-0 z-20 bg-gray-50 px-4 py-3 text-center text-sm font-semibold text-gray-600 shadow-[-8px_0_12px_-12px_rgba(15,23,42,0.45)]">Aksi</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-gray-100">
@@ -202,12 +202,12 @@ function registrationPageUrl($page, $kegiatanId, array $filters = []) {
                                         </div>
                                     <?php endif; ?>
                                 </td>
-                                <td class="px-4 py-3 text-center">
+                                <td class="sticky right-0 z-10 bg-white px-4 py-3 text-center shadow-[-8px_0_12px_-12px_rgba(15,23,42,0.45)]">
                                     <details class="relative text-left">
                                         <summary class="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-gray-100 px-3 py-2 text-xs font-bold text-gray-700 hover:bg-gray-200">
                                             Kelola <i class="bi bi-chevron-down"></i>
                                         </summary>
-                                        <div class="mt-2 w-80 space-y-3 rounded-xl border border-gray-200 bg-white p-4 shadow-xl">
+                                        <div class="absolute right-0 top-full z-30 mt-2 w-80 space-y-3 rounded-xl border border-gray-200 bg-white p-4 shadow-xl">
                                             <?php if ($row['participant_id'] !== null): ?>
                                                 <a href="/biodata/print?id=<?= (int)$row['id'] ?>" target="_blank"
                                                    class="flex items-center gap-2 rounded-lg bg-gray-50 px-3 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-100">
