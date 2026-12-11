@@ -158,7 +158,7 @@ WHERE reservation_closes_at IS NULL
   AND perlu_reservasi = 'Ya';
 
 CREATE TABLE IF NOT EXISTS reservation_deduplication (
-    reservation_key CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    reservation_key CHAR(64) NOT NULL,
     keep_id BIGINT UNSIGNED NOT NULL,
     PRIMARY KEY (reservation_key)
 ) ENGINE=InnoDB;
